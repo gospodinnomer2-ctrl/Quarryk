@@ -58,7 +58,7 @@ public class Config {
         {"Interface", "hud_cooldowns", "Cooldowns", "Перезарядка жемчуга, яблок, щита"},
         {"Visuals", "christmas", "Christmas", "Новый год: снег в мире и в меню, гирлянда, шапка Санты на игроках"},
         {"Visuals", "attackind", "Attack Indicator", "Кольцо или полоска у прицела показывает, когда удар заряжен"},
-        {"Visuals", "killfx", "Kill Effect", "Эффект, когда вы добиваете цель: вспышка, души или тотем"},
+        {"Visuals", "killfx", "Kill Effect", "Авторская геометрическая вспышка Quarry при добивании"},
         {"Visuals", "cosmetics", "Cosmetics", "Шляпы, маски и плащ с логотипом на вашем персонаже"},
         {"Visuals", "waypoints", "Waypoints", "Метки мест на экране. Команды: /wp add|del|list|clear. Точка смерти ставится сама"},
         {"Visuals", "nametags", "NameTags", "Красивые ники над игроками: тёмная плашка, здоровье, предметы"},
@@ -72,7 +72,7 @@ public class Config {
         {"Visuals", "crosshair", "Custom Crosshair", "Свой прицел: крест, точка, кольцо, квадрат или ромб"},
         {"Visuals", "hands", "Custom Hands", "Положение и размер рук и предмета от первого лица"},
         {"Visuals", "hitcolor", "Hit Color", "Цветная вспышка на цели, когда вы по ней попадаете"},
-        {"Visuals", "trail", "Trail", "Частицы за вашим персонажем (видны только в режиме F5)"},
+        {"Visuals", "trail", "Trail", "Авторский светящийся след Quarry (виден только в режиме F5)"},
         {"Visuals", "zoom", "Zoom", "Приближение по зажатой клавише C"},
         {"Visuals", "ring", "Crosshair Ring", "Цветное кольцо вокруг прицела"},
         {"Visuals", "edge_glow", "Edge Glow", "Подсветка сверху и снизу экрана"},
@@ -127,7 +127,7 @@ public class Config {
             new Setting("garland", "Garland", onOff(), 0, 0, 1),
             new Setting("density", "Snow Amount", null, 20, 200, 90))),
         Map.entry("trail", List.of(
-            new Setting("type", "Particle", new String[]{"Theme Color", "Stars", "Fire", "Souls", "Hearts", "Notes", "Enchant", "Ribbon", "Rainbow Ribbon"}, 0, 0, 0),
+            new Setting("type", "Style", new String[]{"Soft Glow", "Ribbon", "Rainbow Ribbon"}, 0, 0, 0),
             new Setting("density", "Density", null, 1, 8, 3),
             new Setting("length", "Ribbon Length", null, 8, 60, 26),
             new Setting("still", "Show When Still", onOff(), 0, 0, 0))),
@@ -141,7 +141,7 @@ public class Config {
             new Setting("style", "Style", new String[]{"Ring", "Bar"}, 0, 0, 0),
             new Setting("size", "Size", null, 6, 20, 11))),
         Map.entry("killfx", List.of(
-            new Setting("style", "Style", new String[]{"Burst", "Souls", "Totem"}, 0, 0, 0),
+            new Setting("style", "Style", new String[]{"Burst", "Halo", "Shards"}, 0, 0, 0),
             new Setting("color", "Color", new String[]{"Theme", "Rainbow"}, 0, 0, 0),
             new Setting("sound", "Sound", onOff(), 0, 0, 1))),
         Map.entry("cosmetics", List.of(
@@ -215,7 +215,7 @@ public class Config {
             new Setting("speed", "Speed", null, 0, 20, 8),
             new Setting("dash", "Box Dash Length", null, 4, 30, 14))),
         Map.entry("hit_fx", List.of(
-            new Setting("type", "Particle", new String[]{"Crit", "Sparks", "Hearts", "Fire", "Enchant"}, 0, 0, 0),
+            new Setting("type", "Style", new String[]{"Quarry Shards", "Quarry Sparks", "Quarry Orbs", "Rainbow"}, 0, 0, 0),
             new Setting("count", "Amount", null, 1, 12, 6))),
         Map.entry("sprint", List.of(new Setting("water", "Sprint In Water", onOff(), 0, 0, 0))),
         Map.entry("norender", List.of(
