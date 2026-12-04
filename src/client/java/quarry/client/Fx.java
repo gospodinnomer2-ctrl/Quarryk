@@ -274,6 +274,7 @@ public class Fx {
         }
         if (bursts) {
             int bm = Config.setting("killfx", "color");
+            int killStyle = Config.setting("killfx", "style");
             long nowK = System.currentTimeMillis();
             Iterator<double[]> ki = KILLS.iterator();
             while (ki.hasNext()) {
@@ -284,12 +285,24 @@ public class Fx {
                     continue;
                 }
                 double bx = k[0] - cam.x, by = k[1] - cam.y, bz = k[2] - cam.z;
-                disc(bx, by, bz, 0.25 + 0.5 * (1f - age), mix(bm, 0.0, time), (1f - age) * 0.8f);
-                circle(bx, by - 0.9, bz, 0.3 + 1.6 * age, 0.07, (1f - age) * 0.9f, bm, time);
-                for (int i = 0; i < 22; i++) {
-                    double ang = i * 2.399963, sp = 1.1 + (i % 5) * 0.35, vy = 1.5 + (i % 3) * 0.5;
-                    disc(bx + Math.cos(ang) * sp * age * 0.9, by + vy * age - 2.2 * age * age, bz + Math.sin(ang) * sp * age * 0.9,
-                            0.05 * (1f - age) + 0.02, mix(bm, i / 22.0, time), (1f - age) * 0.9f);
+                int kc = mix(bm, 0.0, time);
+                if (killStyle == 1) {
+                    // Halo — две концентрические волны и яркое ядро.
+                    circle(bx, by - 0.9, bz, 0.35 + 1.85 * age, 0.055, (1f - age) * 0.95f, bm, time);
+                    circle(bx, by - 0.9, bz, 0.2 + 1.35 * age, 0.025, (1f - age) * 0.65f, bm, time + 0.4);
+                    disc(bx, by, bz, 0.18 + 0.22 * (1f - age), kc, (1f - age) * 0.65f);
+                } else {
+                    disc(bx, by, bz, 0.25 + 0.5 * (1f - age), kc, (1f - age) * 0.8f);
+                    circle(bx, by - 0.9, bz, 0.3 + 1.6 * age, 0.07, (1f - age) * 0.9f, bm, time);
+                    for (int i = 0; i < 22; i++) {
+                        double ang = i * 2.399963, sp = 1.1 + (i % 5) * 0.35, vy = 1.5 + (i % 3) * 0.5;
+                        double sx = bx + Math.cos(ang) * sp * age * 0.9;
+                        double sy = by + vy * age - 2.2 * age * age;
+                        double sz = bz + Math.sin(ang) * sp * age * 0.9;
+                        int shardColor = mix(bm, i / 22.0, time);
+                        if (killStyle == 2) diamond(sx, sy, sz, 0.09 * (1f - age) + 0.025, shardColor, (1f - age) * 0.9f, time + i);
+                        else disc(sx, sy, sz, 0.05 * (1f - age) + 0.02, shardColor, (1f - age) * 0.9f);
+                    }
                 }
             }
         }
