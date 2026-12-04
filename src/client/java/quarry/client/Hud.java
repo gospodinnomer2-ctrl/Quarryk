@@ -308,29 +308,40 @@ public class Hud {
         Crosshair.render(ctx, mc);
         Crosshair.attack(ctx, mc);
 
-        // FPS по центру сверху
-        float pf = sm("fps").to(Config.get("hud_fps") ? 1f : 0f, 13f);
-        if (pf > 0.01f) {
-            boolean wm = Config.get("hud_watermark");
-            String lab = wm ? "FPS" : "Quarry";
-            String val = wm ? String.valueOf(mc.getFps()) : mc.getFps() + " FPS";
-            int w = Ui.w(tr, lab + "  " + val) + 18;
-            double[] ff = Config.HUD_POS.get("fps");
-            int ox = ff != null ? (int) Math.round(ff[0]) : sw / 2 - w / 2;
-            int oy = ff != null ? (int) Math.round(ff[1]) : 4 - Math.round((1f - pf) * 10f);
-            ox = clamp(ox, 0, sw - w);
-            oy = clamp(oy, 0, sh - 17);
-            hits.add(new Box("fps", ox, oy, w, 17));
-            Ui.GA = pf;
-            Ui.rrect(ctx, ox, oy, w, 17, 8, BG);
-            Ui.draw(ctx, tr, lab, ox + 9, oy + 5, acc, false);
-            Ui.draw(ctx, tr, val, ox + 9 + Ui.w(tr, lab + "  "), oy + 5, 0xFFFFFFFF, false);
+        // Единый остров Quarry: название, ник и FPS в одной верхней плашке.
+        float islandAlpha = sm("island").to(Config.get("hud_watermark") || Config.get("hud_fps") ? 1f : 0f, 13f);
+        if (islandAlpha > 0.01f) {
+            String nick = Config.setting("hud_watermark", "name") == 1 ? mc.player.getName().getString() : "";
+            String fps = Config.get("hud_fps") ? mc.getFps() + " FPS" : "";
+            int w = Ui.w(tr, "Quarry") + (nick.isEmpty() ? 0 : Ui.w(tr, nick) + 13)
+                    + (fps.isEmpty() ? 0 : Ui.w(tr, fps) + 13) + 28;
+            double[] ip = Config.HUD_POS.get("island");
+            int ix = ip != null ? (int) Math.round(ip[0]) : sw / 2 - w / 2;
+            int iy = ip != null ? (int) Math.round(ip[1]) : 4 - Math.round((1f - islandAlpha) * 10f);
+            ix = clamp(ix, 0, sw - w);
+            iy = clamp(iy, 0, sh - 19);
+            hits.add(new Box("island", ix, iy, w, 19));
+            Ui.GA = islandAlpha;
+            Ui.rrect(ctx, ix, iy, w, 19, 10, BG);
+            int tx = ix + 10;
+            Ui.draw(ctx, tr, "Quarry", tx, iy + 6, acc, false);
+            tx += Ui.w(tr, "Quarry");
+            if (!nick.isEmpty()) {
+                Ui.rrect(ctx, tx + 6, iy + 5, 1, 9, 0, 0x50FFFFFF);
+                tx += 13;
+                Ui.draw(ctx, tr, nick, tx, iy + 6, 0xFFFFFFFF, false);
+                tx += Ui.w(tr, nick);
+            }
+            if (!fps.isEmpty()) {
+                Ui.rrect(ctx, tx + 6, iy + 5, 1, 9, 0, 0x50FFFFFF);
+                tx += 13;
+                Ui.draw(ctx, tr, fps, tx, iy + 6, 0xFFFFFFFF, false);
+            }
             Ui.GA = 1f;
         }
 
         // слева сверху
         Stack left = new Stack(6f, false);
-        left.watermark(mc);
         boolean on = Config.get("hud_coords");
         left.pill("coords", on, "XYZ", !on ? "" : (int) Math.floor(mc.player.getX()) + "  " + (int) Math.floor(mc.player.getY())
                 + "  " + (int) Math.floor(mc.player.getZ()) + "  " + mc.player.getDirection().getName());
@@ -462,15 +473,37 @@ public class Hud {
             Ui.GA = 1f;
         }
 
-        // эффекты слева по центру
-        Stack eff = new Stack(sh / 2f - 20f, false);
-        boolean effOn = Config.get("hud_effects");
-        for (MobEffectInstance e : mc.player.getActiveEffects()) {
-            if (Config.get("fullbright") && e.getEffect().equals(MobEffects.NIGHT_VISION)) continue;
-            int secs = e.getDuration() / 20;
-            String time = e.isInfiniteDuration() ? "∞" : String.format("%d:%02d", secs / 60, secs % 60);
-            String name = e.getEffect().value().getDisplayName().getString() + " " + (e.getAmplifier() + 1);
-            eff.pill("ef_" + name, effOn, name, time);
+        // Все активные эффекты собраны в одну перемещаемую панель Potions.
+        if (Config.get("hud_effects")) {
+            List<String[]> potionRows = new ArrayList<>();
+            for (MobEffectInstance effect : mc.player.getActiveEffects()) {
+                if (Config.get("fullbright") && effect.getEffect().equals(MobEffects.NIGHT_VISION)) continue;
+                int seconds = effect.getDuration() / 20;
+                String time = effect.isInfiniteDuration() ? "∞" : String.format("%d:%02d", seconds / 60, seconds % 60);
+                String name = effect.getEffect().value().getDisplayName().getString() + " " + (effect.getAmplifier() + 1);
+                potionRows.add(new String[]{name, time});
+            }
+            if (!potionRows.isEmpty()) {
+                int pw = 112;
+                for (String[] row : potionRows) pw = Math.max(pw, Ui.w(tr, row[0]) + Ui.w(tr, row[1]) + 34);
+                pw = Math.min(pw, sw - 12);
+                int ph = 22 + potionRows.size() * 14;
+                double[] pp = Config.HUD_POS.get("potions");
+                int px = pp != null ? (int) Math.round(pp[0]) : 8;
+                int py = pp != null ? (int) Math.round(pp[1]) : sh / 2 - ph / 2;
+                px = clamp(px, 0, sw - pw);
+                py = clamp(py, 0, sh - ph);
+                hits.add(new Box("potions", px, py, pw, ph));
+                Ui.rrect(ctx, px, py, pw, ph, 9, BG);
+                Ui.rrect(ctx, px + 7, py + 7, 2, 8, 1, acc);
+                Ui.draw(ctx, tr, "Potions", px + 14, py + 7, acc, false);
+                for (int i = 0; i < potionRows.size(); i++) {
+                    String[] row = potionRows.get(i);
+                    int ry = py + 23 + i * 14;
+                    Ui.draw(ctx, tr, row[0], px + 9, ry, 0xFFE8EDF5, false);
+                    Ui.draw(ctx, tr, row[1], px + pw - 9 - Ui.w(tr, row[1]), ry, 0xFF9AA8B8, false);
+                }
+            }
         }
 
         // броня справа снизу
