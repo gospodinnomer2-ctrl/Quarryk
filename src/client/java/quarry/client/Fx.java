@@ -41,6 +41,8 @@ public class Fx {
 
     private static final List<Flash> FLASHES = new ArrayList<>();
     private static final List<double[]> KILLS = new ArrayList<>();
+    // Собственные частицы Quarry: x/y/z, скорость x/y/z, время создания, вариант цвета.
+    private static final List<double[]> HIT_PARTICLES = new ArrayList<>();
     private static LivingEntity tracked;
     private static double kx, ky, kz, kh = 1.8;
     public static int kills = 0;
@@ -129,6 +131,24 @@ public class Fx {
         }
     }
 
+    /** Запускает собственные геометрические частицы Quarry — без ParticleTypes Minecraft. */
+    public static void hitParticles(LivingEntity entity, Minecraft mc) {
+        if (!Config.get("hit_fx") || entity == null || mc.level == null) return;
+        int amount = Config.setting("hit_fx", "count");
+        for (int i = 0; i < amount; i++) {
+            double angle = mc.level.getRandom().nextDouble() * Math.PI * 2.0;
+            double speed = 0.45 + mc.level.getRandom().nextDouble() * 1.05;
+            double vx = Math.cos(angle) * speed;
+            double vz = Math.sin(angle) * speed;
+            double vy = 0.25 + mc.level.getRandom().nextDouble() * 0.9;
+            double x = entity.getX() + (mc.level.getRandom().nextDouble() - 0.5) * entity.getBbWidth() * 0.8;
+            double y = entity.getY() + 0.25 + mc.level.getRandom().nextDouble() * entity.getBbHeight() * 0.7;
+            double z = entity.getZ() + (mc.level.getRandom().nextDouble() - 0.5) * entity.getBbWidth() * 0.8;
+            HIT_PARTICLES.add(new double[]{x, y, z, vx, vy, vz, System.currentTimeMillis(), i});
+        }
+        while (HIT_PARTICLES.size() > 72) HIT_PARTICLES.remove(0);
+    }
+
     /** Цвет эффекта: 0 — цвета темы с переливом, 1 — радуга. */
     private static int mix(int mode, double u, double time) {
         if (mode == 1) return hsv((float) (u + time * 0.15), 0.6f, 1f);
@@ -176,7 +196,8 @@ public class Fx {
         boolean outline = bhr != null && Config.get("blockoutline");
         boolean flashes = !FLASHES.isEmpty() && Config.get("hitcolor");
         boolean bursts = !KILLS.isEmpty() && Config.get("killfx");
-        if (!circles && !ribbon && !outline && !flashes && !bursts) return;
+        boolean hitParticles = !HIT_PARTICLES.isEmpty() && Config.get("hit_fx");
+        if (!circles && !ribbon && !outline && !flashes && !bursts && !hitParticles) return;
 
         Vec3 cam = ctx.camera().getPosition();
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -233,6 +254,26 @@ public class Fx {
                 }
             }
         }
+        if (hitParticles) {
+            long now = System.currentTimeMillis();
+            int colorMode = Config.setting("hit_fx", "type");
+            Iterator<double[]> hi = HIT_PARTICLES.iterator();
+            while (hi.hasNext()) {
+                double[] h = hi.next();
+                double age = (now - (long) h[6]) / 1000.0;
+                if (age >= 0.78) { hi.remove(); continue; }
+                double fade = 1.0 - age / 0.78;
+                double px = h[0] + h[3] * age - cam.x;
+                double py = h[1] + h[4] * age - 1.15 * age * age - cam.y;
+                double pz = h[2] + h[5] * age - cam.z;
+                int color = colorMode == 3 ? hsv((float) (h[7] / 12.0 + time * 0.2), 0.72f, 1f)
+                        : Ui.lerp(Config.accent(), Config.accent2(), (float) ((h[7] % 6) / 5.0));
+                double size = (0.035 + 0.025 * (h[7] % 3)) * (0.55 + fade * 0.65);
+                disc(px, py, pz, size * 1.9, color, (float) (fade * 0.2));
+                disc(px, py, pz, size, 0xFFFFFFFF, (float) (fade * 0.95));
+            }
+        }
+
         if (flashes) {
             long now = System.currentTimeMillis();
             int dur = Config.setting("hitcolor", "duration");
