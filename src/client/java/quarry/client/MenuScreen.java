@@ -184,7 +184,7 @@ public class MenuScreen extends Screen {
         int dw = 106, dh = 46, dx = (width - dw) / 2, dy = py + H + 14;
         Ui.shadow(ctx, dx, dy, dw, dh, 18);
         Ui.panel(ctx, dx, dy, dw, dh, 18, Ui.PANEL, Ui.PANEL_BORDER);
-        String[] dockIcons = {"gear", "palette"};
+        String[] dockIcons = {"layers", "spark"};
         for (int i = 0; i < 2; i++) {
             int bx = dx + 12 + i * 46;
             boolean sel = page == i;
