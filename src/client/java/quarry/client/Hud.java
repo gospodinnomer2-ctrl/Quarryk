@@ -164,7 +164,7 @@ public class Hud {
         Ui.rrect(G, SW / 2 - w / 2, 28, w, 19, 9, BG);
         Ui.draw(G, TR, hint, SW / 2 - w / 2 + 11, 34, 0xFFFFFFFF, false);
         if (Config.get("hands")) {
-            String hh = "Hands: hold LMB on empty space and drag   ·   hold RMB and drag up / down = size";
+            String hh = "Hands: hold LMB on empty space and drag   ·   mouse wheel = size";
             int hw = Ui.w(TR, hh) + 22;
             Ui.rrect(G, SW / 2 - hw / 2, SH - 48, hw, 19, 9, BG);
             Ui.draw(G, TR, hh, SW / 2 - hw / 2 + 11, SH - 42, handsMode != 0 ? ACC : 0xFFFFFFFF, false);
