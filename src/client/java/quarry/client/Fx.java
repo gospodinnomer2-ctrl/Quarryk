@@ -169,7 +169,7 @@ public class Fx {
         }
         wasGround = ground;
 
-        if (Config.get("trail") && Config.setting("trail", "type") >= 7) {
+        if (Config.get("trail") && Config.setting("trail", "type") >= 1) {
             double[] last = TRAIL.peekLast();
             boolean moved = last == null || (p.getX() - last[0]) * (p.getX() - last[0]) + (p.getY() - last[1]) * (p.getY() - last[1])
                     + (p.getZ() - last[2]) * (p.getZ() - last[2]) > 0.0004;
@@ -190,7 +190,7 @@ public class Fx {
         if (consumers == null || ps == null) return;
 
         boolean circles = !CIRCLES.isEmpty() && Config.get("jumpcircles");
-        boolean ribbon = Config.get("trail") && Config.setting("trail", "type") >= 7 && !TRAIL.isEmpty()
+        boolean ribbon = Config.get("trail") && Config.setting("trail", "type") >= 1 && !TRAIL.isEmpty()
                 && !mc.options.getCameraType().isFirstPerson();
         BlockHitResult bhr = mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b : null;
         boolean outline = bhr != null && Config.get("blockoutline");
@@ -327,7 +327,7 @@ public class Fx {
     // ───────────────────────── лента-трейл ─────────────────────────
 
     private static void ribbon(Minecraft mc, Vec3 cam, float pt, double time) {
-        int mode = Config.setting("trail", "type") == 8 ? 1 : 0;
+        int mode = Config.setting("trail", "type") == 2 ? 1 : 0;
         List<double[]> pts = new ArrayList<>(TRAIL);
         pts.add(new double[]{Mth.lerp(pt, mc.player.xo, mc.player.getX()), Mth.lerp(pt, mc.player.yo, mc.player.getY()),
                 Mth.lerp(pt, mc.player.zo, mc.player.getZ())});
