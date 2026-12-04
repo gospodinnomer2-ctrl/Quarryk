@@ -315,9 +315,10 @@ public class Hud {
             String fps = Config.get("hud_fps") ? mc.getFps() + " FPS" : "";
             int w = Ui.w(tr, "Quarry") + (nick.isEmpty() ? 0 : Ui.w(tr, nick) + 13)
                     + (fps.isEmpty() ? 0 : Ui.w(tr, fps) + 13) + 28;
-            double[] ip = Config.HUD_POS.get("island");
-            int ix = ip != null ? (int) Math.round(ip[0]) : sw / 2 - w / 2;
-            int iy = ip != null ? (int) Math.round(ip[1]) : 4 - Math.round((1f - islandAlpha) * 10f);
+            int ix = sw / 2 - w / 2;
+            int bossBars = ((quarry.client.mixin.BossOverlayAccessor) mc.gui.getBossOverlay()).quarry$getEvents().size();
+            int targetY = bossBars > 0 ? 10 + bossBars * 28 : 4;
+            int iy = targetY - Math.round((1f - islandAlpha) * 10f);
             ix = clamp(ix, 0, sw - w);
             iy = clamp(iy, 0, sh - 19);
             // Остров намеренно не добавляется в список перетаскиваемых элементов.
