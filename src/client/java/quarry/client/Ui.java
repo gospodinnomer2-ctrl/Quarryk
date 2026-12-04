@@ -10,11 +10,11 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.Map;
 
 public class Ui {
-    // тёплая палитра
-    public static final int PANEL = 0xF01A1210, PANEL_BORDER = 0xFF3B2B23, SIDE = 0xFF120C0A;
-    public static final int CARD = 0xFF241914, CARD_HOV = 0xFF2E201A, CARD_BORDER = 0xFF372921;
-    public static final int TEXT = 0xFFF6ECE4, DIM = 0xFFB09D90, OFF = 0xFF8D7B70, TRACK = 0xFF3A2B23, PILL = 0xFF1C1411;
-    public static final int HUD_BG = 0xC01B1210;
+    // Тёмная сине-графитовая палитра Quarry
+    public static final int PANEL = 0xF0141D2C, PANEL_BORDER = 0xFF293B55, SIDE = 0xFF0B1220;
+    public static final int CARD = 0xFF1A273A, CARD_HOV = 0xFF223550, CARD_BORDER = 0xFF2B405D;
+    public static final int TEXT = 0xFFF0F5FF, DIM = 0xFF9FB0C9, OFF = 0xFF72839E, TRACK = 0xFF263750, PILL = 0xFF18263A;
+    public static final int HUD_BG = 0xC0141D2C;
 
     /** Общая прозрачность: все, что рисует Ui, умножается на неё (плавное появление и исчезновение). */
     public static float GA = 1f;
