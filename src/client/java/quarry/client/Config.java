@@ -127,7 +127,7 @@ public class Config {
             new Setting("garland", "Garland", onOff(), 0, 0, 1),
             new Setting("density", "Snow Amount", null, 20, 200, 90))),
         Map.entry("trail", List.of(
-            new Setting("type", "Style", new String[]{"Soft Glow", "Ribbon", "Rainbow Ribbon"}, 0, 0, 0),
+            new Setting("type", "Style", new String[]{"Ribbon", "Rainbow Ribbon"}, 0, 0, 0),
             new Setting("density", "Density", null, 1, 8, 3),
             new Setting("length", "Ribbon Length", null, 8, 60, 26),
             new Setting("still", "Show When Still", onOff(), 0, 0, 0))),
