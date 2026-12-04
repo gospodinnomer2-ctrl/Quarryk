@@ -15,8 +15,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -66,25 +64,6 @@ public class QuarryClient implements ClientModInitializer {
                 });
             }
         });
-    }
-
-    private static ParticleOptions trailType(int kind) {
-        switch (kind) {
-            case 0:
-                return new DustParticleOptions(Config.accent() & 0x00FFFFFF, 1.1f);
-            case 1:
-                return ParticleTypes.END_ROD;
-            case 2:
-                return ParticleTypes.FLAME;
-            case 3:
-                return ParticleTypes.SOUL_FIRE_FLAME;
-            case 4:
-                return ParticleTypes.HEART;
-            case 5:
-                return ParticleTypes.NOTE;
-            default:
-                return ParticleTypes.ENCHANT;
-        }
     }
 
     private static void tick(Minecraft mc) {
@@ -144,23 +123,7 @@ public class QuarryClient implements ClientModInitializer {
             p.setSprinting(true);
         }
 
-        // след из частиц; частицы создаются «принудительно», поэтому видны и при минимуме частиц в настройках игры
-        boolean moving = p.getDeltaMovement().horizontalDistanceSqr() > 0.0004;
-        // трейл виден только от третьего лица (F5), от первого лица частицы закрывали бы обзор
-        if (Config.get("trail") && !mc.isPaused() && !mc.options.getCameraType().isFirstPerson()
-                && (moving || Config.setting("trail", "still") == 1)) {
-            int kind = Config.setting("trail", "type");
-            if (kind >= 7) kind = -1;   // ленты рисуются в мире (Fx), частицы для них не нужны
-            ParticleOptions type = trailType(kind);
-            int n = kind < 0 ? 0 : Config.setting("trail", "density");
-            for (int i = 0; i < n; i++) {
-                double rx = (mc.level.getRandom().nextDouble() - 0.5) * 0.6;
-                double ry = 0.05 + mc.level.getRandom().nextDouble() * 1.6;
-                double rz = (mc.level.getRandom().nextDouble() - 0.5) * 0.6;
-                mc.levelRenderer.addParticle(type, true, p.getX() + rx, p.getY() + ry, p.getZ() + rz,
-                        kind == 5 ? mc.level.getRandom().nextDouble() : 0.0, kind == 0 ? 0.0 : 0.01, 0.0);
-            }
-        }
+        // Trail рисуется собственной геометрией Quarry в Fx; ванильные частицы здесь не создаются.
 
         // своё время суток и погода: меняется только то, что видите вы
         if (Config.get("customtime")) {
