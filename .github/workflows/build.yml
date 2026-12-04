@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -43,5 +46,17 @@ jobs:
         with:
           name: quarry-client
           path: |
+            template/build/libs/*.jar
+            !template/build/libs/*-sources.jar
+
+      - name: Publish direct JAR download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: quarry-latest
+          name: Quarry latest build
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: |
             template/build/libs/*.jar
             !template/build/libs/*-sources.jar
