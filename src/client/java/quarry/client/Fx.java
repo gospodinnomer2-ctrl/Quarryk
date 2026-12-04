@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -37,7 +36,7 @@ public class Fx {
     private record Item(double dist, Emit e) {
     }
 
-    private record Flash(LivingEntity e, long at) {
+    private record Flash(LivingEntity e, long at, boolean wasGlowing) {
     }
 
     private static final List<Flash> FLASHES = new ArrayList<>();
@@ -108,21 +107,9 @@ public class Fx {
     private static void kill(Minecraft mc) {
         kills++;
         if (!Config.get("killfx")) return;
-        int style = Config.setting("killfx", "style");
-        if (style == 0) {
-            KILLS.add(new double[]{kx, ky + kh * 0.5, kz, System.currentTimeMillis()});
-            if (KILLS.size() > 4) KILLS.remove(0);
-        } else {
-            for (int i = 0; i < 28; i++) {
-                double rx = mc.level.getRandom().nextDouble() - 0.5, rz = mc.level.getRandom().nextDouble() - 0.5, ry = mc.level.getRandom().nextDouble();
-                if (style == 1) {
-                    mc.levelRenderer.addParticle(i % 4 == 0 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.SOUL, true,
-                            kx + rx, ky + ry * kh, kz + rz, 0.0, 0.05 + ry * 0.05, 0.0);
-                } else {
-                    mc.levelRenderer.addParticle(ParticleTypes.TOTEM_OF_UNDYING, true, kx, ky + kh * 0.5, kz, rx * 0.8, ry * 0.7, rz * 0.8);
-                }
-            }
-        }
+        // Все стили используют собственную геометрическую анимацию Quarry — без ванильных частиц.
+        KILLS.add(new double[]{kx, ky + kh * 0.5, kz, System.currentTimeMillis()});
+        if (KILLS.size() > 4) KILLS.remove(0);
         if (Config.setting("killfx", "sound") == 1) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.LIGHTNING_BOLT_THUNDER, 1.7f, 0.5f));
         }
@@ -131,8 +118,15 @@ public class Fx {
     /** Вспышка цвета на цели в момент вашего удара. */
     public static void hitFlash(LivingEntity e) {
         if (!Config.get("hitcolor")) return;
-        FLASHES.add(new Flash(e, System.currentTimeMillis()));
-        if (FLASHES.size() > 6) FLASHES.remove(0);
+        boolean alreadyTracked = FLASHES.stream().anyMatch(f -> f.e() == e);
+        if (!alreadyTracked) {
+            FLASHES.add(new Flash(e, System.currentTimeMillis(), e.isCurrentlyGlowing()));
+            e.setGlowingTag(true);
+        }
+        if (FLASHES.size() > 6) {
+            Flash removed = FLASHES.remove(0);
+            if (removed.e().isAlive()) removed.e().setGlowingTag(removed.wasGlowing());
+        }
     }
 
     /** Цвет эффекта: 0 — цвета темы с переливом, 1 — радуга. */
@@ -249,16 +243,11 @@ public class Fx {
                 Flash f = fi.next();
                 float age = (now - f.at()) / (float) dur;
                 LivingEntity le = f.e();
-                if (age >= 1f || !le.isAlive()) {
+                if (age >= 1f || !le.isAlive() || !Config.get("hitcolor")) {
+                    if (le.isAlive()) le.setGlowingTag(f.wasGlowing());
                     fi.remove();
                     continue;
                 }
-                double dx = Mth.lerp(pt, le.xo, le.getX()) - le.getX();
-                double dy = Mth.lerp(pt, le.yo, le.getY()) - le.getY();
-                double dz = Mth.lerp(pt, le.zo, le.getZ()) - le.getZ();
-                AABB fb = le.getBoundingBox().move(dx, dy, dz).inflate(0.05).move(-cam.x, -cam.y, -cam.z);
-                int fc = cm == 0 ? 0xFFFF3030 : cm == 1 ? Config.accent() : cm == 2 ? 0xFFFFFFFF : hsv((float) (time * 0.3), 0.6f, 1f);
-                fillBox(fb, fc, (int) (Math.pow(1f - age, 1.6) * strength * 0.7 * 255));
             }
         }
 
