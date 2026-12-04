@@ -104,10 +104,10 @@ public class QTitleScreen extends Screen {
         }
         for (int i = 0; i < 2; i++) {
             double phase = (t * (0.12 + i * 0.035) + i * 0.57) % 1.0;
-            int mx = (int) (phase * (width + 180)) - 90;
-            int my = (int) (height * (0.12 + i * 0.17) + Math.sin(t + i) * 24);
-            g.fillGradient(mx - 36, my, mx + 36, my + 1, 0x00000000, 0xA9D7FF);
-            g.fillGradient(mx + 36, my, mx + 88, my + 1, 0xA9D7FF, 0x00000000);
+            int meteorX = (int) (phase * (width + 180)) - 90;
+            int meteorY = (int) (height * (0.12 + i * 0.17) + Math.sin(t + i) * 24);
+            g.fillGradient(meteorX - 36, meteorY, meteorX + 36, meteorY + 1, 0x00000000, 0xA9D7FF);
+            g.fillGradient(meteorX + 36, meteorY, meteorX + 88, meteorY + 1, 0xA9D7FF, 0x00000000);
         }
         g.fillGradient(0, 0, width, 34, 0x88030A16, 0x00030A16);
         g.fillGradient(0, height - 56, width, height, 0x00030A16, 0xB8030A16);
