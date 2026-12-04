@@ -197,7 +197,10 @@ public class Fx {
         boolean flashes = !FLASHES.isEmpty() && Config.get("hitcolor");
         boolean bursts = !KILLS.isEmpty() && Config.get("killfx");
         boolean hitParticles = !HIT_PARTICLES.isEmpty() && Config.get("hit_fx");
-        if (!circles && !ribbon && !outline && !flashes && !bursts && !hitParticles) return;
+        boolean landingPulses = !LANDINGS.isEmpty() && Config.get("landingpulse");
+        boolean footsteps = !FOOTSTEPS.isEmpty() && Config.get("footsteps");
+        boolean fireflies = !FIREFLIES.isEmpty() && Config.get("fireflies");
+        if (!circles && !ribbon && !outline && !flashes && !bursts && !hitParticles && !landingPulses && !footsteps && !fireflies) return;
 
         Vec3 cam = ctx.camera().getPosition();
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -233,6 +236,42 @@ public class Fx {
             }
         }
         if (ribbon) ribbon(mc, cam, pt, time);
+        if (landingPulses || footsteps) {
+            long now = System.currentTimeMillis();
+            if (landingPulses) {
+                Iterator<double[]> it = LANDINGS.iterator();
+                while (it.hasNext()) {
+                    double[] r = it.next(); float age = (now - (long) r[3]) / 1000f;
+                    if (age > 0.85f) { it.remove(); continue; }
+                    float fade = 1f - age / 0.85f;
+                    circle(r[0] - cam.x, r[1] - cam.y, r[2] - cam.z, 0.2 + age * 1.8, 0.035, fade * 0.8f, 0, time);
+                    circle(r[0] - cam.x, r[1] - cam.y, r[2] - cam.z, 0.12 + age * 1.25, 0.025, fade * 0.45f, 1, time);
+                }
+            }
+            if (footsteps) {
+                Iterator<double[]> it = FOOTSTEPS.iterator();
+                while (it.hasNext()) {
+                    double[] r = it.next(); float age = (now - (long) r[3]) / 1000f;
+                    if (age > 0.55f) { it.remove(); continue; }
+                    float fade = 1f - age / 0.55f;
+                    disc(r[0] - cam.x, r[1] - cam.y, r[2] - cam.z, 0.07 + age * 0.08, Config.accent(), fade * 0.55f);
+                }
+            }
+        }
+        if (fireflies) {
+            long now = System.currentTimeMillis();
+            Iterator<double[]> it = FIREFLIES.iterator();
+            while (it.hasNext()) {
+                double[] f = it.next(); double age = (now - (long) f[3]) / 1000.0;
+                if (age > 7.5) { it.remove(); continue; }
+                double bob = Math.sin(age * 2.2 + f[4]) * 0.16;
+                float pulse = (float) (0.45 + 0.35 * (0.5 + 0.5 * Math.sin(age * 4.0 + f[4])));
+                double x = f[0] - cam.x, y = f[1] + bob - cam.y, z = f[2] - cam.z;
+                int color = hsv((float) (0.48 + 0.08 * Math.sin(f[4])), 0.55f, 1f);
+                disc(x, y, z, 0.12, color, pulse * 0.22f);
+                disc(x, y, z, 0.045, 0xFFDDFBFF, pulse);
+            }
+        }
         if (bursts) {
             int bm = Config.setting("killfx", "color");
             long nowK = System.currentTimeMillis();
