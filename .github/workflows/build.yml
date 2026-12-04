@@ -30,12 +30,14 @@ jobs:
         working-directory: template
         run: |
           chmod +x gradlew
-          export JAVA_HOME="$JAVA_HOME_21_X64"
-          ./gradlew build --no-daemon --console=plain || {
-            echo "Java 21 failed, trying Java 25"
-            export JAVA_HOME="$JAVA_HOME_25_X64"
-            ./gradlew build --no-daemon --console=plain
-          }
+          for i in 1 2 3 4; do
+            for J in "$JAVA_HOME_21_X64" "$JAVA_HOME_25_X64"; do
+              export JAVA_HOME="$J"
+              if ./gradlew build --no-daemon --console=plain; then exit 0; fi
+              sleep 20
+            done
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
