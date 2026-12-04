@@ -7,6 +7,8 @@ import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.options.LanguageSelectScreen;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 
 import java.time.LocalDate;
@@ -20,6 +22,7 @@ public class QTitleScreen extends Screen {
     private static final String[] ICONS = {"person", "people", "gear", "globe", "power"};
     private final Smooth[] hov = new Smooth[5];
     private final long born = System.currentTimeMillis();
+    private static final ResourceLocation BACKGROUND = ResourceLocation.fromNamespaceAndPath("quarry_client", "textures/gui/quarry_background.jpg");
 
     public QTitleScreen() {
         super(Component.literal("Quarry"));
@@ -62,7 +65,12 @@ public class QTitleScreen extends Screen {
         float in = (float) Math.min(1.0, t / 0.6);
         Ui.GA = in;
 
-        g.fillGradient(0, 0, width, height, 0xFF070B16, 0xFF101A2C);
+        if (mc.getResourceManager().getResource(BACKGROUND).isPresent()) {
+            g.blit(RenderType::guiTextured, BACKGROUND, 0, 0, 0f, 0f, width, height, 960, 540);
+            g.fillGradient(0, 0, width, height, 0x36040A18, 0xA0060D1A);
+        } else {
+            g.fillGradient(0, 0, width, height, 0xFF070B16, 0xFF101A2C);
+        }
         // Мягкие движущиеся цветовые поля под меню.
         for (int i = 0; i < 4; i++) {
             float cy = height * (0.22f + i * 0.16f) + (float) Math.sin(t * 0.24 + i * 1.7) * 30f;
@@ -85,6 +93,24 @@ public class QTitleScreen extends Screen {
             int a = (int) (60 + 90 * (0.5 + 0.5 * Math.sin(t * (0.6 + (i % 5) * 0.3) + i)));
             Ui.fill(g, (int) (sx * width), (int) (sy * height * 0.8), (int) (sx * width) + 1, (int) (sy * height * 0.8) + 1, (a << 24) | 0xFFFFFF);
         }
+
+        // Декоративные слои: мерцающие огоньки, метеоры и мягкое затемнение фото-фона.
+        for (int i = 0; i < 26; i++) {
+            double sx = Math.abs(Math.sin(i * 33.17 + 7.3) * 9182.71) % 1.0;
+            double sy = Math.abs(Math.sin(i * 19.71 + 2.1) * 7123.17) % 1.0;
+            int twinkle = (int) (35 + 95 * (0.5 + 0.5 * Math.sin(t * (0.8 + (i % 4) * 0.25) + i * 2.2)));
+            int px = (int) (sx * width), py = (int) (sy * height * 0.72);
+            Ui.fill(g, px, py, px + 2, py + 2, (twinkle << 24) | 0xB9D8FF);
+        }
+        for (int i = 0; i < 2; i++) {
+            double phase = (t * (0.12 + i * 0.035) + i * 0.57) % 1.0;
+            int mx = (int) (phase * (width + 180)) - 90;
+            int my = (int) (height * (0.12 + i * 0.17) + Math.sin(t + i) * 24);
+            g.fillGradient(mx - 36, my, mx + 36, my + 1, 0x00000000, 0xA9D7FF);
+            g.fillGradient(mx + 36, my, mx + 88, my + 1, 0xA9D7FF, 0x00000000);
+        }
+        g.fillGradient(0, 0, width, 34, 0x88030A16, 0x00030A16);
+        g.fillGradient(0, height - 56, width, height, 0x00030A16, 0xB8030A16);
 
         // часы и дата
         if (Config.setting("mainmenu", "clock") == 1) {
