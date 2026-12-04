@@ -320,7 +320,7 @@ public class Hud {
             int iy = ip != null ? (int) Math.round(ip[1]) : 4 - Math.round((1f - islandAlpha) * 10f);
             ix = clamp(ix, 0, sw - w);
             iy = clamp(iy, 0, sh - 19);
-            hits.add(new Box("island", ix, iy, w, 19));
+            // Остров намеренно не добавляется в список перетаскиваемых элементов.
             Ui.GA = islandAlpha;
             Ui.rrect(ctx, ix, iy, w, 19, 10, BG);
             int tx = ix + 10;
