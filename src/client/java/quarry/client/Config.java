@@ -248,7 +248,7 @@ public class Config {
     private static final Map<String, Integer> VAL = new HashMap<>();
     /** Свободные позиции элементов худа (левый верхний угол в координатах GUI); если записи нет, элемент стоит на своём месте. */
     public static final Map<String, double[]> HUD_POS = new HashMap<>();
-    private static int theme = 0;
+    private static int theme = 7;
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("quarry_client.json");
 
     public static boolean get(String id) {
