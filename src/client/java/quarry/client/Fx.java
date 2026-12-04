@@ -43,6 +43,10 @@ public class Fx {
     private static final List<double[]> KILLS = new ArrayList<>();
     // Собственные частицы Quarry: x/y/z, скорость x/y/z, время создания, вариант цвета.
     private static final List<double[]> HIT_PARTICLES = new ArrayList<>();
+    private static final List<double[]> LANDINGS = new ArrayList<>();
+    private static final List<double[]> FOOTSTEPS = new ArrayList<>();
+    private static final List<double[]> FIREFLIES = new ArrayList<>();
+    private static long lastFootstepAt, lastFireflyAt;
     private static LivingEntity tracked;
     private static double kx, ky, kz, kh = 1.8;
     public static int kills = 0;
@@ -160,9 +164,14 @@ public class Fx {
         if (p == null || mc.level == null) {
             TRAIL.clear();
             CIRCLES.clear();
+            LANDINGS.clear(); FOOTSTEPS.clear(); FIREFLIES.clear();
             return;
         }
         boolean ground = p.onGround();
+        long now = System.currentTimeMillis();
+        if (Config.get("landingpulse") && !wasGround && ground) { LANDINGS.add(new double[]{p.getX(), p.getY() + 0.035, p.getZ(), now}); if (LANDINGS.size() > 8) LANDINGS.remove(0); }
+        if (Config.get("footsteps") && ground && p.getDeltaMovement().horizontalDistanceSqr() > 0.0025 && now - lastFootstepAt > 180) { FOOTSTEPS.add(new double[]{p.getX(), p.getY() + 0.035, p.getZ(), now}); lastFootstepAt = now; if (FOOTSTEPS.size() > 18) FOOTSTEPS.remove(0); }
+        if (Config.get("fireflies") && now - lastFireflyAt > 420) { double a = mc.level.random.nextDouble() * Math.PI * 2.0; double radius = 0.7 + mc.level.random.nextDouble() * 2.2; FIREFLIES.add(new double[]{p.getX() + Math.cos(a) * radius, p.getY() + 0.5 + mc.level.random.nextDouble() * 1.7, p.getZ() + Math.sin(a) * radius, now, mc.level.random.nextDouble() * Math.PI * 2.0}); lastFireflyAt = now; if (FIREFLIES.size() > 24) FIREFLIES.remove(0); }
         if (Config.get("jumpcircles") && wasGround && !ground && p.getDeltaMovement().y > 0.2 && !p.isInWater()) {
             CIRCLES.add(new double[]{p.getX(), p.getY() + 0.03, p.getZ(), System.currentTimeMillis()});
             if (CIRCLES.size() > 8) CIRCLES.remove(0);
