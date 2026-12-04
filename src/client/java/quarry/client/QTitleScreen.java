@@ -40,13 +40,18 @@ public class QTitleScreen extends Screen {
     public void renderBackground(GuiGraphics g, int mx, int my, float delta) {
     }
 
+    private int buttonWidth() {
+        return Math.max(88, Math.min(116, (width - 64 - (NAMES.length - 1) * 10) / NAMES.length));
+    }
+
     private int bx(int i) {
-        int total = NAMES.length * 34 + (NAMES.length - 1) * 14;
-        return width / 2 - total / 2 + i * 48;
+        int bw = buttonWidth();
+        int total = NAMES.length * bw + (NAMES.length - 1) * 10;
+        return width / 2 - total / 2 + i * (bw + 10);
     }
 
     private int by() {
-        return height / 2 + 14;
+        return height / 2 + 18;
     }
 
     @Override
@@ -57,7 +62,14 @@ public class QTitleScreen extends Screen {
         float in = (float) Math.min(1.0, t / 0.6);
         Ui.GA = in;
 
-        g.fillGradient(0, 0, width, height, 0xFF0A0D1C, 0xFF181031);
+        g.fillGradient(0, 0, width, height, 0xFF070B16, 0xFF101A2C);
+        // Мягкие движущиеся цветовые поля под меню.
+        for (int i = 0; i < 4; i++) {
+            float cy = height * (0.22f + i * 0.16f) + (float) Math.sin(t * 0.24 + i * 1.7) * 30f;
+            int c = (i % 2 == 0 ? acc : acc2) & 0x00FFFFFF;
+            int alpha = 18 + (int) (10 * (0.5 + 0.5 * Math.sin(t * 0.45 + i)));
+            g.fillGradient(0, (int) cy - 34, width, (int) cy + 34, (alpha << 24) | c, 0x00000000);
+        }
         // северное сияние: три мягкие полосы, плавно плывущие вверх и вниз
         for (int i = 0; i < 3; i++) {
             int c = i == 1 ? acc2 : acc;
@@ -85,20 +97,24 @@ public class QTitleScreen extends Screen {
             Ui.draw(g, font, date, width / 2 - Ui.w(font, date) / 2, height / 2 - 78, Ui.DIM, false);
         }
 
-        // круглые кнопки
-        int hover = -1;
+        // Заголовок и широкие округлые кнопки с плавным наведением.
+        String title = "QUARRY";
+        float titleScale = 2.2f;
+        int titleW = Math.round(Ui.width(font, title, true) * titleScale);
+        Ui.text(g, font, title, width / 2 - titleW / 2, height / 2 - 118, 0xFFFFFFFF, titleScale, true, false);
+        String sub = "VISUAL CLIENT";
+        Ui.draw(g, font, sub, width / 2 - Ui.w(font, sub) / 2, height / 2 - 88, Ui.lerp(acc, acc2, 0.5f), false);
         for (int i = 0; i < NAMES.length; i++) {
-            int x = bx(i), y = by();
-            boolean over = mx >= x && mx < x + 34 && my >= y && my < y + 34;
-            if (over) hover = i;
-            float h = hov[i].to(over ? 1f : 0f, 14f);
+            int x = bx(i), y = by(), bw = buttonWidth();
+            boolean over = mx >= x && mx < x + bw && my >= y && my < y + 42;
+            float h = hov[i].to(over ? 1f : 0f, 12f);
             int off = -Math.round(h * 2f);
-            Ui.rrect(g, x, y + off, 34, 34, 17, Ui.lerp(0x50FFFFFF, (acc & 0x00FFFFFF) | 0xA0000000, h));
-            Ui.glyph(g, ICONS[i], x + 9, y + 9 + off, 16, Ui.lerp(0xFFE8EAF2, 0xFFFFFFFF, h));
-        }
-        if (hover >= 0) {
-            String n = NAMES[hover];
-            Ui.draw(g, font, n, width / 2 - Ui.w(font, n) / 2, by() + 44, 0xFFFFFFFF, false);
+            int fill = Ui.lerp(0xB0182030, (acc & 0x00FFFFFF) | 0xD0202B3D, h);
+            Ui.panel(g, x, y + off, bw, 42, 14, fill, Ui.lerp(0x503C506A, acc, h));
+            Ui.glyph(g, ICONS[i], x + 11, y + 13 + off, 16, Ui.lerp(0xFFB9C5D8, 0xFFFFFFFF, h));
+            String label = NAMES[i];
+            float labelScale = bw < 98 ? 0.82f : 0.9f;
+            Ui.text(g, font, label, x + 32, y + 16 + off, Ui.lerp(0xFFD0D8E6, 0xFFFFFFFF, h), labelScale, h > 0.5f, false);
         }
 
         // ник и метка клиента внизу
@@ -117,7 +133,7 @@ public class QTitleScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         for (int i = 0; i < NAMES.length; i++) {
             int x = bx(i), y = by();
-            if (mx >= x && mx < x + 34 && my >= y && my < y + 34) {
+            if (mx >= x && mx < x + buttonWidth() && my >= y && my < y + 42) {
                 switch (i) {
                     case 0 -> mc.setScreen(new SelectWorldScreen(this));
                     case 1 -> mc.setScreen(new JoinMultiplayerScreen(this));
