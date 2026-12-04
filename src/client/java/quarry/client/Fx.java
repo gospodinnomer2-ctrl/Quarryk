@@ -266,11 +266,31 @@ public class Fx {
                 double px = h[0] + h[3] * age - cam.x;
                 double py = h[1] + h[4] * age - 1.15 * age * age - cam.y;
                 double pz = h[2] + h[5] * age - cam.z;
-                int color = colorMode == 3 ? hsv((float) (h[7] / 12.0 + time * 0.2), 0.72f, 1f)
+                int color = colorMode == 3
+                        ? hsv((float) (h[7] / 12.0 + time * 0.2), 0.78f, 1f)
                         : Ui.lerp(Config.accent(), Config.accent2(), (float) ((h[7] % 6) / 5.0));
-                double size = (0.035 + 0.025 * (h[7] % 3)) * (0.55 + fade * 0.65);
-                disc(px, py, pz, size * 1.9, color, (float) (fade * 0.2));
-                disc(px, py, pz, size, 0xFFFFFFFF, (float) (fade * 0.95));
+                double size = (0.045 + 0.018 * (h[7] % 3)) * (0.55 + fade * 0.65);
+                float alpha = (float) fade;
+                // Каждый пункт Style имеет отдельную геометрию, а не только другой цвет.
+                switch (colorMode) {
+                    case 0 -> { // Quarry Shards — острые ромбовидные осколки
+                        diamond(px, py, pz, size * 2.0, color, alpha * 0.95f, time + h[7]);
+                        diamond(px, py, pz, size * 0.8, 0xFFFFFFFF, alpha * 0.65f, time + h[7] + 0.7);
+                    }
+                    case 1 -> { // Quarry Sparks — вытянутые искры по направлению движения
+                        streak(px, py, pz, h[3], h[4], h[5], size * 5.0, size * 0.48, color, alpha);
+                        disc(px, py, pz, size * 0.45, 0xFFFFFFFF, alpha * 0.75f);
+                    }
+                    case 2 -> { // Quarry Orbs — мягкие шарики с ярким ядром
+                        disc(px, py, pz, size * 2.7, color, alpha * 0.22f);
+                        disc(px, py, pz, size * 1.25, color, alpha * 0.78f);
+                        disc(px, py, pz, size * 0.42, 0xFFFFFFFF, alpha);
+                    }
+                    default -> { // Rainbow — цветные ромбы с мягким ореолом
+                        disc(px, py, pz, size * 2.2, color, alpha * 0.18f);
+                        diamond(px, py, pz, size * 1.6, color, alpha, time + h[7]);
+                    }
+                }
             }
         }
 
@@ -369,6 +389,42 @@ public class Fx {
         v(vc, m, x2, y2, z2, c2, a2);
         v(vc, m, x1, y1, z1, c1, a1);
         v(vc, m, x0, y0, z0, c0, a0);
+    }
+
+    /** Ромбовидный осколок в плоскости камеры. */
+    private static void diamond(double x, double y, double z, double size, int rgb, float alpha, double rotation) {
+        if (alpha < 0.004f || size <= 0) return;
+        final int a = Math.round(Math.min(1f, alpha) * 255f);
+        final double cs = Math.cos(rotation), sn = Math.sin(rotation);
+        ITEMS.add(new Item(x * x + y * y + z * z, (vc, m) -> {
+            double rx = RX * cs + UX * sn, rz = RZ * cs + UZ * sn;
+            double ux = UX * cs - RX * sn, uy = UY * cs, uz = UZ * cs - RZ * sn;
+            double x0 = x + rx * size, y0 = y + uy * size, z0 = z + rz * size;
+            double x1 = x + ux * size * 0.62, y1 = y + UY * size * 0.62, z1 = z + uz * size * 0.62;
+            double x2 = x - rx * size, y2 = y - uy * size, z2 = z - rz * size;
+            double x3 = x - ux * size * 0.62, y3 = y - UY * size * 0.62, z3 = z - uz * size * 0.62;
+            quad(vc, m, x0,y0,z0, x1,y1,z1, x2,y2,z2, x3,y3,z3,
+                    rgb,rgb,rgb,rgb, a,a,a,a);
+        }));
+    }
+
+    /** Узкая световая полоска, ориентированная по скорости частицы. */
+    private static void streak(double x, double y, double z, double vx, double vy, double vz,
+                               double length, double width, int rgb, float alpha) {
+        if (alpha < 0.004f || length <= 0) return;
+        final int a = Math.round(Math.min(1f, alpha) * 255f);
+        double dx = vx * RX + vz * RZ, dy = vx * UX + vy * UY + vz * UZ;
+        double n = Math.sqrt(dx * dx + dy * dy);
+        if (n < 0.001) { dx = 1; dy = 0; n = 1; }
+        dx /= n; dy /= n;
+        final double px = -dy * width, py = dx * width;
+        final double ex = dx * length, ey = dy * length;
+        ITEMS.add(new Item(x * x + y * y + z * z, (vc, m) -> quad(vc, m,
+                x - ex - px, y - ey - py, z,
+                x + ex - px, y + ey - py, z,
+                x + ex + px, y + ey + py, z,
+                x - ex + px, y - ey + py, z,
+                rgb,rgb,rgb,rgb, 0,a,a,0)));
     }
 
     /** Мягкий светящийся кружок, повёрнутый к камере. */
