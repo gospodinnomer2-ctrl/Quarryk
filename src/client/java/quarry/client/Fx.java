@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -42,6 +41,7 @@ public class Fx {
 
     private static final List<Flash> FLASHES = new ArrayList<>();
     private static final List<double[]> KILLS = new ArrayList<>();
+    private static final List<double[]> SPARKS = new ArrayList<>();
     private static LivingEntity tracked;
     private static double kx, ky, kz, kh = 1.8;
     public static int kills = 0;
@@ -53,6 +53,29 @@ public class Fx {
 
     public static void init() {
         WorldRenderEvents.AFTER_ENTITIES.register(Fx::render);
+    }
+
+    private static int trailType() {
+        return Config.setting("trail", "type") % 3;
+    }
+
+    /** Цвет, которым нужно окрасить модель сущности, если она сейчас «подсвечена» вашим ударом (0 — не нужно). */
+    public static int tintFor(double x, double y, double z) {
+        if (FLASHES.isEmpty()) return 0;
+        long now = System.currentTimeMillis();
+        int dur = Config.setting("hitcolor", "duration");
+        for (Flash f : FLASHES) {
+            LivingEntity e = f.e();
+            double dx = e.getX() - x, dy = e.getY() - y, dz = e.getZ() - z;
+            if (dx * dx + dz * dz > 1.0 || Math.abs(dy) > 1.5) continue;
+            float age = (now - f.at()) / (float) dur;
+            if (age >= 1f) continue;
+            float s = (float) Math.pow(1f - age, 1.2) * Config.setting("hitcolor", "strength") / 100f;
+            int cm = Config.setting("hitcolor", "color");
+            int c = cm == 0 ? 0xFFFF3030 : cm == 1 ? Config.accent() : cm == 2 ? 0xFFFFFFFF : hsv((float) ((now % 2000L) / 2000.0), 0.7f, 1f);
+            return Ui.lerp(0xFFFFFFFF, 0xFF000000 | (c & 0xFFFFFF), Math.min(1f, s * 1.4f));
+        }
+        return 0;
     }
 
     public static int hsv(float h, float s, float v) {
@@ -103,26 +126,16 @@ public class Fx {
         }
         LivingEntity t = Combat.target;
         if (t != null && t.isAlive()) tracked = t;
+        long nowT = System.currentTimeMillis();
+        int durT = Config.setting("hitcolor", "duration") + 100;
+        FLASHES.removeIf(fl -> nowT - fl.at() > durT || !fl.e().isAlive());
     }
 
     private static void kill(Minecraft mc) {
         kills++;
         if (!Config.get("killfx")) return;
-        int style = Config.setting("killfx", "style");
-        if (style == 0) {
-            KILLS.add(new double[]{kx, ky + kh * 0.5, kz, System.currentTimeMillis()});
-            if (KILLS.size() > 4) KILLS.remove(0);
-        } else {
-            for (int i = 0; i < 28; i++) {
-                double rx = mc.level.getRandom().nextDouble() - 0.5, rz = mc.level.getRandom().nextDouble() - 0.5, ry = mc.level.getRandom().nextDouble();
-                if (style == 1) {
-                    mc.levelRenderer.addParticle(i % 4 == 0 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.SOUL, true,
-                            kx + rx, ky + ry * kh, kz + rz, 0.0, 0.05 + ry * 0.05, 0.0);
-                } else {
-                    mc.levelRenderer.addParticle(ParticleTypes.TOTEM_OF_UNDYING, true, kx, ky + kh * 0.5, kz, rx * 0.8, ry * 0.7, rz * 0.8);
-                }
-            }
-        }
+        KILLS.add(new double[]{kx, ky + kh * 0.5, kz, System.currentTimeMillis(), Config.setting("killfx", "style")});
+        if (KILLS.size() > 4) KILLS.remove(0);
         if (Config.setting("killfx", "sound") == 1) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.LIGHTNING_BOLT_THUNDER, 1.7f, 0.5f));
         }
@@ -155,7 +168,7 @@ public class Fx {
         }
         wasGround = ground;
 
-        if (Config.get("trail") && Config.setting("trail", "type") >= 7) {
+        if (Config.get("trail") && trailType() < 2) {
             double[] last = TRAIL.peekLast();
             boolean moved = last == null || (p.getX() - last[0]) * (p.getX() - last[0]) + (p.getY() - last[1]) * (p.getY() - last[1])
                     + (p.getZ() - last[2]) * (p.getZ() - last[2]) > 0.0004;
@@ -165,6 +178,22 @@ public class Fx {
             while (TRAIL.size() > max) TRAIL.pollFirst();
         } else {
             TRAIL.clear();
+        }
+
+        // искры: пока вы двигаетесь, вокруг рождаются светящиеся точки, которые поднимаются и гаснут
+        if (Config.get("trail") && trailType() == 2 && !mc.options.getCameraType().isFirstPerson()
+                && p.getDeltaMovement().horizontalDistanceSqr() > 0.0004) {
+            int n = Config.setting("trail", "density");
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < n; i++) {
+                double r1 = mc.level.getRandom().nextDouble(), r2 = mc.level.getRandom().nextDouble(), r3 = mc.level.getRandom().nextDouble();
+                double r4 = mc.level.getRandom().nextDouble(), r5 = mc.level.getRandom().nextDouble();
+                SPARKS.add(new double[]{p.getX() + (r1 - 0.5) * 0.7, p.getY() + 0.05 + r2 * 1.7, p.getZ() + (r3 - 0.5) * 0.7,
+                        (r4 - 0.5) * 0.4, 0.25 + r5 * 0.5, (r1 - 0.5) * 0.4, now, r3});
+            }
+            while (SPARKS.size() > 220) SPARKS.remove(0);
+        } else if (!SPARKS.isEmpty() && !Config.get("trail")) {
+            SPARKS.clear();
         }
     }
 
@@ -176,13 +205,13 @@ public class Fx {
         if (consumers == null || ps == null) return;
 
         boolean circles = !CIRCLES.isEmpty() && Config.get("jumpcircles");
-        boolean ribbon = Config.get("trail") && Config.setting("trail", "type") >= 7 && !TRAIL.isEmpty()
-                && !mc.options.getCameraType().isFirstPerson();
+        boolean thirdPerson = !mc.options.getCameraType().isFirstPerson();
+        boolean ribbon = Config.get("trail") && trailType() < 2 && !TRAIL.isEmpty() && thirdPerson;
+        boolean sparks = Config.get("trail") && trailType() == 2 && !SPARKS.isEmpty() && thirdPerson;
         BlockHitResult bhr = mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b : null;
         boolean outline = bhr != null && Config.get("blockoutline");
-        boolean flashes = !FLASHES.isEmpty() && Config.get("hitcolor");
         boolean bursts = !KILLS.isEmpty() && Config.get("killfx");
-        if (!circles && !ribbon && !outline && !flashes && !bursts) return;
+        if (!circles && !ribbon && !sparks && !outline && !bursts) return;
 
         Vec3 cam = ctx.camera().getPosition();
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -218,6 +247,23 @@ public class Fx {
             }
         }
         if (ribbon) ribbon(mc, cam, pt, time);
+        if (sparks) {
+            long nowS = System.currentTimeMillis();
+            Iterator<double[]> si = SPARKS.iterator();
+            while (si.hasNext()) {
+                double[] sp = si.next();
+                float age = (nowS - (long) sp[6]) / 900f;
+                if (age >= 1f) {
+                    si.remove();
+                    continue;
+                }
+                double t = age * 0.9;
+                float tw = 0.65f + 0.35f * (float) Math.sin(time * 14 + sp[7] * 40);
+                int col = Ui.lerp(Config.accent(), Config.accent2(), (float) sp[7]);
+                disc(sp[0] + sp[3] * t - cam.x, sp[1] + sp[4] * t - cam.y, sp[2] + sp[5] * t - cam.z,
+                        0.05 * (1f - age * 0.5f), col, (float) Math.sin(Math.PI * age) * 0.95f * tw);
+            }
+        }
         if (bursts) {
             int bm = Config.setting("killfx", "color");
             long nowK = System.currentTimeMillis();
@@ -229,39 +275,39 @@ public class Fx {
                     ki.remove();
                     continue;
                 }
+                float fade = 1f - age;
                 double bx = k[0] - cam.x, by = k[1] - cam.y, bz = k[2] - cam.z;
-                disc(bx, by, bz, 0.25 + 0.5 * (1f - age), mix(bm, 0.0, time), (1f - age) * 0.8f);
-                circle(bx, by - 0.9, bz, 0.3 + 1.6 * age, 0.07, (1f - age) * 0.9f, bm, time);
-                for (int i = 0; i < 22; i++) {
-                    double ang = i * 2.399963, sp = 1.1 + (i % 5) * 0.35, vy = 1.5 + (i % 3) * 0.5;
-                    disc(bx + Math.cos(ang) * sp * age * 0.9, by + vy * age - 2.2 * age * age, bz + Math.sin(ang) * sp * age * 0.9,
-                            0.05 * (1f - age) + 0.02, mix(bm, i / 22.0, time), (1f - age) * 0.9f);
+                int style = (int) k[4];
+                if (style == 1) {          // дух: светящиеся шарики кружатся и поднимаются вверх
+                    for (int i = 0; i < 14; i++) {
+                        double ang = i * 0.449 + age * 3.2, rad = 0.25 + 0.4 * age;
+                        for (int j = 0; j < 4; j++) {
+                            double a2 = age - j * 0.035;
+                            if (a2 < 0) continue;
+                            disc(bx + Math.cos(ang - j * 0.2) * rad, by - 0.4 + a2 * 2.4 + (i % 4) * 0.12, bz + Math.sin(ang - j * 0.2) * rad,
+                                    (0.07 - j * 0.013) * fade + 0.02, mix(bm, i / 14.0, time), fade * (0.9f - j * 0.2f));
+                        }
+                    }
+                    disc(bx, by, bz, 0.4 * fade + 0.1, mix(bm, 0.0, time), fade * 0.5f);
+                } else if (style == 2) {   // волны: три расходящихся кольца и светящийся столб
+                    for (int r = 0; r < 3; r++) {
+                        double a2 = age - r * 0.16;
+                        if (a2 > 0) circle(bx, by - 0.9, bz, 0.3 + 2.2 * a2, 0.07, (float) ((1f - a2) * 0.9f), bm, time + r * 0.3);
+                    }
+                    for (int i = 0; i < 16; i++) {
+                        disc(bx, by - 0.9 + i * 0.2, bz, 0.2 * fade + 0.04, mix(bm, i / 16.0, time), fade * 0.3f);
+                    }
+                } else {                   // вспышка с искрами
+                    disc(bx, by, bz, 0.25 + 0.5 * fade, mix(bm, 0.0, time), fade * 0.8f);
+                    circle(bx, by - 0.9, bz, 0.3 + 1.6 * age, 0.07, fade * 0.9f, bm, time);
+                    for (int i = 0; i < 22; i++) {
+                        double ang = i * 2.399963, sp = 1.1 + (i % 5) * 0.35, vy = 1.5 + (i % 3) * 0.5;
+                        disc(bx + Math.cos(ang) * sp * age * 0.9, by + vy * age - 2.2 * age * age, bz + Math.sin(ang) * sp * age * 0.9,
+                                0.05 * fade + 0.02, mix(bm, i / 22.0, time), fade * 0.9f);
+                    }
                 }
             }
         }
-        if (flashes) {
-            long now = System.currentTimeMillis();
-            int dur = Config.setting("hitcolor", "duration");
-            float strength = Config.setting("hitcolor", "strength") / 100f;
-            int cm = Config.setting("hitcolor", "color");
-            Iterator<Flash> fi = FLASHES.iterator();
-            while (fi.hasNext()) {
-                Flash f = fi.next();
-                float age = (now - f.at()) / (float) dur;
-                LivingEntity le = f.e();
-                if (age >= 1f || !le.isAlive()) {
-                    fi.remove();
-                    continue;
-                }
-                double dx = Mth.lerp(pt, le.xo, le.getX()) - le.getX();
-                double dy = Mth.lerp(pt, le.yo, le.getY()) - le.getY();
-                double dz = Mth.lerp(pt, le.zo, le.getZ()) - le.getZ();
-                AABB fb = le.getBoundingBox().move(dx, dy, dz).inflate(0.05).move(-cam.x, -cam.y, -cam.z);
-                int fc = cm == 0 ? 0xFFFF3030 : cm == 1 ? Config.accent() : cm == 2 ? 0xFFFFFFFF : hsv((float) (time * 0.3), 0.6f, 1f);
-                fillBox(fb, fc, (int) (Math.pow(1f - age, 1.6) * strength * 0.7 * 255));
-            }
-        }
-
         if (outline) {
             BlockPos pos = bhr.getBlockPos();
             BlockState st = mc.level.getBlockState(pos);
@@ -297,7 +343,7 @@ public class Fx {
     // ───────────────────────── лента-трейл ─────────────────────────
 
     private static void ribbon(Minecraft mc, Vec3 cam, float pt, double time) {
-        int mode = Config.setting("trail", "type") == 8 ? 1 : 0;
+        int mode = trailType() == 1 ? 1 : 0;
         List<double[]> pts = new ArrayList<>(TRAIL);
         pts.add(new double[]{Mth.lerp(pt, mc.player.xo, mc.player.getX()), Mth.lerp(pt, mc.player.yo, mc.player.getY()),
                 Mth.lerp(pt, mc.player.zo, mc.player.getZ())});

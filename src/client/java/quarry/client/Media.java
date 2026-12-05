@@ -68,7 +68,7 @@ public class Media {
         int h = 34;
         double[] f = Config.HUD_POS.get("media");
         int x = f != null ? (int) Math.round(f[0]) : sw / 2 - w / 2;
-        int y = f != null ? (int) Math.round(f[1]) : 26 - Math.round((1f - p) * 10f);
+        int y = f != null ? (int) Math.round(f[1]) : 26 + Math.round(Hud.shift()) - Math.round((1f - p) * 10f);
         x = Math.max(0, Math.min(sw - w, x));
         y = Math.max(0, Math.min(sh - h, y));
         Ui.GA = p;

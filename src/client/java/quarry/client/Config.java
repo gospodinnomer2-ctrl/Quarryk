@@ -33,6 +33,7 @@ public class Config {
         {"Interface", "hud_arraylist", "ArrayList", "Список включённых функций справа, с анимацией"},
         {"Interface", "hud_notify", "Notifications", "Всплывающие уведомления при включении и выключении функций"},
         {"Interface", "quarryusers", "Quarry Users", "Значок ◆ у ников тех, кто тоже играет с Quarry (в TAB и над головой). Отправляет ваш ник на публичный сервис ntfy.sh"},
+        {"Interface", "dmgtracker", "Damage Tracker", "Сколько урона вы нанесли цели и сколько в секунду (DPS)"},
         {"Interface", "mainmenu", "Main Menu", "Своё главное меню: часы, дата и круглые кнопки"},
         {"Interface", "hud_media", "Media Player", "Что сейчас играет на компьютере: Spotify, Chrome, плеер (только Windows)"},
         {"Interface", "hud_session", "Session Info", "Сколько вы играете и сколько целей добили"},
@@ -57,8 +58,10 @@ public class Config {
         {"Interface", "hud_reach", "Reach", "С какого расстояния был последний удар"},
         {"Interface", "hud_cooldowns", "Cooldowns", "Перезарядка жемчуга, яблок, щита"},
         {"Visuals", "christmas", "Christmas", "Новый год: снег в мире и в меню, гирлянда, шапка Санты на игроках"},
+        {"Visuals", "seeinblocks", "See In Blocks", "Убирает чёрное затемнение, когда вы внутри блока: видно всё вокруг"},
+        {"Visuals", "crit", "Crit Indicator", "Показывает «CRIT» при критическом ударе и считает криты"},
         {"Visuals", "attackind", "Attack Indicator", "Кольцо или полоска у прицела показывает, когда удар заряжен"},
-        {"Visuals", "killfx", "Kill Effect", "Эффект, когда вы добиваете цель: вспышка, души или тотем"},
+        {"Visuals", "killfx", "Kill Effect", "Эффект, когда вы добиваете цель: вспышка, дух или волны"},
         {"Visuals", "cosmetics", "Cosmetics", "Шляпы, маски и плащ с логотипом на вашем персонаже"},
         {"Visuals", "waypoints", "Waypoints", "Метки мест на экране. Команды: /wp add|del|list|clear. Точка смерти ставится сама"},
         {"Visuals", "nametags", "NameTags", "Красивые ники над игроками: тёмная плашка, здоровье, предметы"},
@@ -71,14 +74,15 @@ public class Config {
         {"Visuals", "customweather", "Custom Weather", "Своя погода (видите только вы)"},
         {"Visuals", "crosshair", "Custom Crosshair", "Свой прицел: крест, точка, кольцо, квадрат или ромб"},
         {"Visuals", "hands", "Custom Hands", "Положение и размер рук и предмета от первого лица"},
-        {"Visuals", "hitcolor", "Hit Color", "Цветная вспышка на цели, когда вы по ней попадаете"},
-        {"Visuals", "trail", "Trail", "Частицы за вашим персонажем (видны только в режиме F5)"},
+        {"Visuals", "hitcolor", "Hit Color", "Подсвечивает самого моба или игрока цветом, когда вы по нему попадаете"},
+        {"Visuals", "trail", "Trail", "Красивые светящиеся следы за персонажем: ленты и искры (видны только в режиме F5)"},
         {"Visuals", "zoom", "Zoom", "Приближение по зажатой клавише C"},
         {"Visuals", "ring", "Crosshair Ring", "Цветное кольцо вокруг прицела"},
         {"Visuals", "edge_glow", "Edge Glow", "Подсветка сверху и снизу экрана"},
         {"Visuals", "hitbox", "Hitboxes", "Контуры существ, не видны сквозь стены"},
         {"Visuals", "target_esp", "Target ESP", "Эффект вокруг цели: призраки, ромбы, кольцо, шары или рамка"},
         {"Visuals", "hit_fx", "Hit Effects", "Частицы при вашем ударе по цели"},
+        {"Helper", "wheelbind", "Wheel Bind", "Колесо мыши при зажатой клавише (Alt, Ctrl или Shift) меняет выбранную функцию. В чате колесо меняет размер рук"},
         {"Helper", "alerts", "Safety Alerts", "Предупреждает: инструмент вот-вот сломается, нет тотема при низком здоровье, голод"},
         {"Helper", "friends", "Friends", "Друзья подсвечиваются в никах. Команды: /friend add|del|list"},
         {"Helper", "pvpsafe", "PvP Safe", "Не даёт случайно ударить друга из списка Friends"},
@@ -101,11 +105,12 @@ public class Config {
     /** Цвет ESP: «Theme» (текущая тема), все цвета тем, белый и радуга. */
     private static String[] espColors() {
         int n = THEME_NAMES.length;
-        String[] out = new String[n + 3];
+        String[] out = new String[n + 4];
         out[0] = "Theme";
         System.arraycopy(THEME_NAMES, 0, out, 1, n);
         out[n + 1] = "White";
         out[n + 2] = "Rainbow";
+        out[n + 3] = "Health";
         return out;
     }
 
@@ -127,10 +132,12 @@ public class Config {
             new Setting("garland", "Garland", onOff(), 0, 0, 1),
             new Setting("density", "Snow Amount", null, 20, 200, 90))),
         Map.entry("trail", List.of(
-            new Setting("type", "Particle", new String[]{"Theme Color", "Stars", "Fire", "Souls", "Hearts", "Notes", "Enchant", "Ribbon", "Rainbow Ribbon"}, 0, 0, 0),
-            new Setting("density", "Density", null, 1, 8, 3),
-            new Setting("length", "Ribbon Length", null, 8, 60, 26),
-            new Setting("still", "Show When Still", onOff(), 0, 0, 0))),
+            new Setting("type", "Style", new String[]{"Ribbon", "Rainbow Ribbon", "Sparkles"}, 0, 0, 0),
+            new Setting("density", "Sparkle Amount", null, 1, 8, 3),
+            new Setting("length", "Ribbon Length", null, 8, 60, 26))),
+        Map.entry("wheelbind", List.of(
+            new Setting("key", "Hold", new String[]{"Alt", "Ctrl", "Shift"}, 0, 0, 0),
+            new Setting("action", "Changes", new String[]{"Hands Size", "Zoom FOV", "Crosshair Size", "ESP Size"}, 0, 0, 0))),
         Map.entry("alerts", List.of(
             new Setting("tool", "Tool Breaking", onOff(), 0, 0, 1),
             new Setting("totem", "No Totem", onOff(), 0, 0, 1),
@@ -141,7 +148,7 @@ public class Config {
             new Setting("style", "Style", new String[]{"Ring", "Bar"}, 0, 0, 0),
             new Setting("size", "Size", null, 6, 20, 11))),
         Map.entry("killfx", List.of(
-            new Setting("style", "Style", new String[]{"Burst", "Souls", "Totem"}, 0, 0, 0),
+            new Setting("style", "Style", new String[]{"Burst", "Spirit", "Pulse"}, 0, 0, 0),
             new Setting("color", "Color", new String[]{"Theme", "Rainbow"}, 0, 0, 0),
             new Setting("sound", "Sound", onOff(), 0, 0, 1))),
         Map.entry("cosmetics", List.of(
@@ -243,7 +250,7 @@ public class Config {
             new Setting("vsync", "VSync", offKeep(), 0, 0, 0))));
 
     private static final Set<String> DEFAULT_ON = Set.of("hud_fps", "hud_coords", "hud_armor", "hud_effects", "hud_keys", "christmas", "hud_watermark", "hud_arraylist", "hud_notify", "nametags", "jumpcircles", "dmgnum",
-            "mainmenu", "killfx", "cosmetics", "waypoints", "friends", "pvpsafe", "configs", "alerts");
+            "mainmenu", "killfx", "cosmetics", "waypoints", "friends", "pvpsafe", "configs", "alerts", "seeinblocks", "crit", "dmgtracker", "wheelbind");
     private static final Map<String, Boolean> ON = new HashMap<>();
     private static final Map<String, Integer> VAL = new HashMap<>();
     /** Свободные позиции элементов худа (левый верхний угол в координатах GUI); если записи нет, элемент стоит на своём месте. */

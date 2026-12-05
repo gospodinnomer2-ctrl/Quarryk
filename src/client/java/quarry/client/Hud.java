@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
+import quarry.client.mixin.BossBarAccessor;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -49,6 +50,12 @@ public class Hud {
     private static String dragId = null;
     private static double lastMx, lastMy;
     private static int SH;
+    private static float shift = 0f;
+
+    /** На сколько остров опущен босс-барами: остальные верхние элементы сдвигаются так же. */
+    public static float shift() {
+        return shift;
+    }
     // 0 — ничего, 1 — двигаем руки (ЛКМ), 2 — меняем размер рук (ПКМ)
     private static int handsMode = 0;
     private static float hx, hy, hs;
@@ -161,8 +168,8 @@ public class Hud {
         }
         String hint = "Drag to move   ·   Right click to reset";
         int w = Ui.w(TR, hint) + 22;
-        Ui.rrect(G, SW / 2 - w / 2, 28, w, 19, 9, BG);
-        Ui.draw(G, TR, hint, SW / 2 - w / 2 + 11, 34, 0xFFFFFFFF, false);
+        Ui.rrect(G, SW / 2 - w / 2, 28 + Math.round(shift), w, 19, 9, BG);
+        Ui.draw(G, TR, hint, SW / 2 - w / 2 + 11, 34 + Math.round(shift), 0xFFFFFFFF, false);
         if (Config.get("hands")) {
             String hh = "Hands: hold LMB on empty space and drag   ·   hold RMB and drag up / down = size";
             int hw = Ui.w(TR, hh) + 22;
@@ -182,6 +189,14 @@ public class Hud {
     private static double tgtDist = 0;
     private static float tgtHp = 0, tgtMax = 1;
     private static String lastAlert = "";
+    private static String noticeText = "";
+    private static long noticeAt = 0;
+
+    /** Короткая подпись у прицела, например при смене размера колесом. */
+    public static void notice(String text) {
+        noticeText = text;
+        noticeAt = System.currentTimeMillis();
+    }
     private static double tgtX, tgtY, tgtZ, tgtH = 1.8;
 
     private static Smooth sm(String k) {
@@ -308,29 +323,49 @@ public class Hud {
         Crosshair.render(ctx, mc);
         Crosshair.attack(ctx, mc);
 
-        // FPS по центру сверху
-        float pf = sm("fps").to(Config.get("hud_fps") ? 1f : 0f, 13f);
+        // центральный остров: название клиента, ник и FPS. Не двигается и сам опускается под босс-бар
+        int bars = 0;
+        try {
+            bars = ((BossBarAccessor) mc.gui.getBossOverlay()).quarry$events().size();
+        } catch (Throwable ignored) {
+            // миксин недоступен: считаем, что босс-баров нет
+        }
+        float islandY = sm("island_y").to(4f + bars * 19f, 12f);
+        shift = islandY - 4f;
+        boolean showFps = Config.get("hud_fps"), showName = Config.get("hud_watermark");
+        float pf = sm("fps").to(showFps || showName ? 1f : 0f, 13f);
         if (pf > 0.01f) {
-            boolean wm = Config.get("hud_watermark");
-            String lab = wm ? "FPS" : "Quarry";
-            String val = wm ? String.valueOf(mc.getFps()) : mc.getFps() + " FPS";
-            int w = Ui.w(tr, lab + "  " + val) + 18;
-            double[] ff = Config.HUD_POS.get("fps");
-            int ox = ff != null ? (int) Math.round(ff[0]) : sw / 2 - w / 2;
-            int oy = ff != null ? (int) Math.round(ff[1]) : 4 - Math.round((1f - pf) * 10f);
-            ox = clamp(ox, 0, sw - w);
-            oy = clamp(oy, 0, sh - 17);
-            hits.add(new Box("fps", ox, oy, w, 17));
+            String brand = "Quarry", user = mc.player.getName().getString(), fps = mc.getFps() + " FPS";
+            int bw = Ui.width(tr, brand, true), uw = Ui.w(tr, user), fw = Ui.w(tr, fps);
+            int w = 20 + (showName ? bw + uw + 21 : 0) + (showFps ? fw + (showName ? 11 : 0) : 0);
+            int ox = sw / 2 - w / 2, oy = Math.round(islandY) - Math.round((1f - pf) * 10f);
             Ui.GA = pf;
-            Ui.rrect(ctx, ox, oy, w, 17, 8, BG);
-            Ui.draw(ctx, tr, lab, ox + 9, oy + 5, acc, false);
-            Ui.draw(ctx, tr, val, ox + 9 + Ui.w(tr, lab + "  "), oy + 5, 0xFFFFFFFF, false);
+            Ui.rrect(ctx, ox, oy, w, 19, 9, BG);
+            int cx = ox + 10;
+            if (showName) {
+                for (int i = 0; i < brand.length(); i++) {
+                    float u = i / (float) Math.max(1, brand.length() - 1);
+                    String ch = brand.substring(i, i + 1);
+                    Ui.text(ctx, tr, ch, cx + Ui.width(tr, brand.substring(0, i), true), oy + 6, Ui.lerp(acc, ACC2, u), 1f, true, false);
+                }
+                cx += bw + 7;
+                Ui.rrect(ctx, cx, oy + 5, 1, 9, 0, 0x50FFFFFF);
+                cx += 7;
+                Ui.draw(ctx, tr, user, cx, oy + 6, 0xFFFFFFFF, false);
+                cx += uw + 7;
+            }
+            if (showFps) {
+                if (showName) {
+                    Ui.rrect(ctx, cx, oy + 5, 1, 9, 0, 0x50FFFFFF);
+                    cx += 7;
+                }
+                Ui.draw(ctx, tr, fps, cx, oy + 6, acc, false);
+            }
             Ui.GA = 1f;
         }
 
         // слева сверху
         Stack left = new Stack(6f, false);
-        left.watermark(mc);
         boolean on = Config.get("hud_coords");
         left.pill("coords", on, "XYZ", !on ? "" : (int) Math.floor(mc.player.getX()) + "  " + (int) Math.floor(mc.player.getY())
                 + "  " + (int) Math.floor(mc.player.getZ()) + "  " + mc.player.getDirection().getName());
@@ -378,6 +413,10 @@ public class Hud {
         left.pill("light", on, "Light", on ? Info.light(mc) : "");
         on = Config.get("hud_server");
         left.pill("server", on, "Server", on ? Info.server(mc) : "");
+        boolean dt = Config.get("dmgtracker") && Nametags.damageActive();
+        left.pill("dmg", dt, "Damage", String.format("%.1f", Nametags.dmgTotal));
+        left.pill("dps", dt, "DPS", String.format("%.1f", Nametags.dps()));
+        left.pill("crits", Config.get("crit") && Combat.hits > 0, "Crits", Combat.crits + " / " + Combat.hits);
 
         // справа сверху
         Stack right = new Stack(6f, true);
@@ -462,16 +501,7 @@ public class Hud {
             Ui.GA = 1f;
         }
 
-        // эффекты слева по центру
-        Stack eff = new Stack(sh / 2f - 20f, false);
-        boolean effOn = Config.get("hud_effects");
-        for (MobEffectInstance e : mc.player.getActiveEffects()) {
-            if (Config.get("fullbright") && e.getEffect().equals(MobEffects.NIGHT_VISION)) continue;
-            int secs = e.getDuration() / 20;
-            String time = e.isInfiniteDuration() ? "∞" : String.format("%d:%02d", secs / 60, secs % 60);
-            String name = e.getEffect().value().getDisplayName().getString() + " " + (e.getAmplifier() + 1);
-            eff.pill("ef_" + name, effOn, name, time);
-        }
+        potions(ctx, mc, sh);
 
         // броня справа снизу
         int minPct = 100;
@@ -499,7 +529,7 @@ public class Hud {
         if (pw > 0.01f) {
             String s = "Armor is breaking!";
             int w = Ui.w(tr, s) + 18;
-            int wy = 26 - Math.round((1f - pw) * 8f);
+            int wy = 26 + Math.round(shift) - Math.round((1f - pw) * 8f);
             Ui.GA = pw;
             Ui.rrect(ctx, sw / 2 - w / 2, wy, w, 17, 8, 0xD0501418);
             Ui.draw(ctx, tr, s, sw / 2 - w / 2 + 9, wy + 5, 0xFFFF8A8A, false);
@@ -509,9 +539,67 @@ public class Hud {
         int[] mb = Media.render(ctx, tr, sw, sh, acc, ACC2, sm("media"));
         if (mb != null) hits.add(new Box("media", mb[0], mb[1], mb[2], mb[3]));
         alerts(mc, ctx, sh);
+        notice(ctx, sh);
         keystrokes(mc, sh);
         editOverlay();
         toasts();
+    }
+
+    private static List<String[]> potRows = new ArrayList<>();
+    private static List<Integer> potCols = new ArrayList<>();
+
+    /** Все эффекты зелий одной плашкой «Potions»: двигается целиком, цвет точки как у эффекта. */
+    private static void potions(GuiGraphics ctx, Minecraft mc, int sh) {
+        List<String[]> rows = new ArrayList<>();
+        List<Integer> cols = new ArrayList<>();
+        if (Config.get("hud_effects")) {
+            for (MobEffectInstance e : mc.player.getActiveEffects()) {
+                if (Config.get("fullbright") && e.getEffect().equals(MobEffects.NIGHT_VISION)) continue;
+                int secs = e.getDuration() / 20;
+                String time = e.isInfiniteDuration() ? "\u221E" : String.format("%d:%02d", secs / 60, secs % 60);
+                rows.add(new String[]{e.getEffect().value().getDisplayName().getString() + (e.getAmplifier() > 0 ? " " + (e.getAmplifier() + 1) : ""), time,
+                        e.isInfiniteDuration() || secs >= 10 ? "0" : "1"});
+                cols.add(0xFF000000 | e.getEffect().value().getColor());
+            }
+        }
+        float p = sm("potions").to(!rows.isEmpty() ? 1f : 0f, 12f);
+        if (!rows.isEmpty()) {
+            potRows = rows;
+            potCols = cols;
+        }
+        if (p <= 0.01f || potRows.isEmpty()) return;
+        int w = 70;
+        for (String[] r : potRows) w = Math.max(w, Ui.w(TR, r[0]) + Ui.w(TR, r[1]) + 44);
+        int h = 24 + potRows.size() * 15;
+        double[] f = Config.HUD_POS.get("potions");
+        int x = f != null ? (int) Math.round(f[0]) : 6 - Math.round((1f - p) * 16f);
+        int y = f != null ? (int) Math.round(f[1]) : sh / 2 - 30;
+        x = clamp(x, 0, SW - w);
+        y = clamp(y, 0, SH - h);
+        hits.add(new Box("potions", x, y, w, h));
+        Ui.GA = p;
+        Ui.rrect(G, x, y, w, h, 10, BG);
+        Ui.rrect(G, x + 8, y + 7, 2, 8, 1, ACC);
+        Ui.text(G, TR, "Potions", x + 15, y + 6, ACC, 1f, true, false);
+        for (int i = 0; i < potRows.size(); i++) {
+            String[] r = potRows.get(i);
+            int ry = y + 22 + i * 15;
+            Ui.rrect(G, x + 9, ry + 3, 6, 6, 3, potCols.get(i));
+            Ui.draw(G, TR, r[0], x + 20, ry + 1, 0xFFFFFFFF, false);
+            Ui.draw(G, TR, r[1], x + w - 9 - Ui.w(TR, r[1]), ry + 1, r[2].equals("1") ? 0xFFFF8A8A : Ui.DIM, false);
+        }
+        Ui.GA = 1f;
+    }
+
+    private static void notice(GuiGraphics ctx, int sh) {
+        long age = System.currentTimeMillis() - noticeAt;
+        float p = age < 1300 ? Math.min(1f, age / 120f) * (age > 1000 ? 1f - (age - 1000) / 300f : 1f) : 0f;
+        if (p <= 0.01f || noticeText.isEmpty()) return;
+        int w = Ui.w(TR, noticeText) + 22;
+        Ui.GA = p;
+        Ui.rrect(ctx, SW / 2 - w / 2, sh / 2 + 26, w, 19, 9, BG);
+        Ui.draw(ctx, TR, noticeText, SW / 2 - w / 2 + 11, sh / 2 + 32, 0xFFFFFFFF, false);
+        Ui.GA = 1f;
     }
 
     /** Полезные предупреждения: инструмент ломается, нет тотема при низком здоровье, голод. */
@@ -534,7 +622,7 @@ public class Hud {
         if (p <= 0.01f || lastAlert.isEmpty()) return;
         float pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 180.0);
         int w = Ui.w(TR, lastAlert) + 26;
-        int x = SW / 2 - w / 2, y = 52 - Math.round((1f - p) * 10f);
+        int x = SW / 2 - w / 2, y = 52 + Math.round(shift) - Math.round((1f - p) * 10f);
         Ui.GA = p;
         Ui.rrect(ctx, x, y, w, 19, 9, 0xD0501418);
         Ui.rrect(ctx, x + 8, y + 7, 5, 5, 2, Ui.lerp(0xFFFF6B6B, 0xFFFFB0B0, pulse));
@@ -633,7 +721,7 @@ public class Hud {
     private static void toasts() {
         long now = System.currentTimeMillis();
         TOASTS.removeIf(t -> now - t.at() > 2300);
-        float y = 28f;
+        float y = 28f + shift;
         for (Toast t : TOASTS) {
             long age = now - t.at();
             float in = Math.min(1f, age / 220f);

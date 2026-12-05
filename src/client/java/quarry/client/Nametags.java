@@ -36,6 +36,41 @@ public class Nametags {
     private static final List<Floater> FLOATERS = new ArrayList<>();
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
+    private static final java.util.ArrayDeque<double[]> DMG = new java.util.ArrayDeque<>();
+    public static float dmgTotal = 0;
+    private static long dmgLast = 0;
+
+    private static void addDamage(float d) {
+        long now = System.currentTimeMillis();
+        if (now - dmgLast > 6000) {
+            dmgTotal = 0;
+            DMG.clear();
+        }
+        dmgLast = now;
+        dmgTotal += d;
+        DMG.addLast(new double[]{now, d});
+    }
+
+    /** Урон по текущей цели за последние 3 секунды, в секунду. */
+    public static float dps() {
+        long now = System.currentTimeMillis();
+        DMG.removeIf(e -> now - e[0] > 3000);
+        float sum = 0;
+        for (double[] e : DMG) sum += (float) e[1];
+        return sum / 3f;
+    }
+
+    public static boolean damageActive() {
+        return System.currentTimeMillis() - dmgLast < 6000 && dmgTotal > 0;
+    }
+
+    /** Надпись, которая всплывает над существом, например «CRIT». */
+    public static void addFloater(String text, LivingEntity e, int color) {
+        if (FLOATERS.size() < 30) {
+            FLOATERS.add(new Floater(text, e.getX(), e.getY() + e.getBbHeight() * 1.05, e.getZ(), 0.0, System.currentTimeMillis(), color));
+        }
+    }
+
     private record Floater(String text, double x, double y, double z, double dx, long at, int color) {
     }
 
@@ -77,11 +112,12 @@ public class Nametags {
             LAST_HP.clear();
             return;
         }
-        if (!Config.get("dmgnum")) {
+        boolean num = Config.get("dmgnum"), track = Config.get("dmgtracker");
+        if (!num && !track) {
             LAST_HP.clear();
             return;
         }
-        double range = Config.setting("dmgnum", "range");
+        double range = num ? Config.setting("dmgnum", "range") : 24;
         Set<Integer> seen = new HashSet<>();
         for (net.minecraft.world.entity.Entity en : mc.level.entitiesForRendering()) {
             if (!(en instanceof LivingEntity le) || le == mc.player || !le.isAlive()) continue;
@@ -89,7 +125,8 @@ public class Nametags {
             seen.add(le.getId());
             float hp = le.getHealth();
             Float prev = LAST_HP.put(le.getId(), hp);
-            if (prev != null && prev - hp >= 0.5f && FLOATERS.size() < 30) {
+            if (prev != null && prev - hp >= 0.5f && track && le == Combat.target) addDamage(prev - hp);
+            if (prev != null && prev - hp >= 0.5f && num && FLOATERS.size() < 30) {
                 String t = (prev - hp) % 1f == 0f ? "-" + (int) (prev - hp) : String.format("-%.1f", prev - hp);
                 double r = mc.level.getRandom().nextDouble() - 0.5;
                 FLOATERS.add(new Floater(t, le.getX(), le.getY() + le.getBbHeight() * 0.85, le.getZ(), r * 0.8,
@@ -105,7 +142,7 @@ public class Nametags {
         Font font = mc.font;
         int sw = ctx.guiWidth(), sh = ctx.guiHeight();
         if (Config.get("nametags")) tags(ctx, mc, font, sw, sh);
-        if (Config.get("dmgnum")) floaters(ctx, font, sw, sh);
+        if (Config.get("dmgnum") || Config.get("crit")) floaters(ctx, font, sw, sh);
     }
 
     private static void tags(GuiGraphics ctx, Minecraft mc, Font font, int sw, int sh) {

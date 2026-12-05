@@ -7,6 +7,7 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
@@ -19,6 +20,7 @@ import java.util.Map;
 public class Combat {
     public static int combo = 0;
     public static double reach = 0;
+    public static int hits = 0, crits = 0;
     public static LivingEntity target = null;
 
     /** Когда цель последний раз была под прицелом (мс), нужно для плавного затухания ESP. */
@@ -71,6 +73,13 @@ public class Combat {
         combo++;
         lastHitMs = now;
         Fx.hitFlash(e);
+        hits++;
+        boolean crit = p.fallDistance > 0f && !p.onGround() && !p.onClimbable() && !p.isInWater() && !p.isSprinting()
+                && !p.hasEffect(MobEffects.BLINDNESS) && !p.isPassenger();
+        if (crit) {
+            crits++;
+            if (Config.get("crit")) Nametags.addFloater("CRIT", e, 0xFFFFD166);
+        }
         Vec3 eye = p.getEyePosition();
         AABB b = e.getBoundingBox();
         double dx = Math.max(Math.max(b.minX - eye.x, 0), eye.x - b.maxX);

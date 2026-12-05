@@ -37,6 +37,7 @@ public class Hitbox {
     private static final List<Item> ITEMS = new ArrayList<>();
     // «вправо» и «вверх» камеры: нужны, чтобы свечения всегда были повёрнуты к игроку
     private static double RX, RY, RZ, UX, UY, UZ;
+    private static float espHp = 1f;
     private static int lastId = -1;
     private static long since = 0;
 
@@ -63,6 +64,7 @@ public class Hitbox {
         if (choice <= 0) return Config.accent();
         if (choice <= n) return Config.THEME_COLORS[choice - 1];
         if (choice == n + 1) return 0xFFFFFFFF;
+        if (choice == n + 3) return Ui.lerp(0xFFFF4B4B, 0xFF7CE08A, espHp);
         float h = (float) (((System.currentTimeMillis() / 5000.0) + phase) % 1.0);
         return hsv(h, 0.62f, 1f);
     }
@@ -129,6 +131,7 @@ public class Hitbox {
                 lastId = -1;
             }
         }
+        if (target != null) espHp = Math.max(0f, Math.min(1f, target.getHealth() / Math.max(1f, target.getMaxHealth())));
         int style = Config.setting("target_esp", "style");
         boolean boxStyle = style == DASHED || style == SOLID;
 

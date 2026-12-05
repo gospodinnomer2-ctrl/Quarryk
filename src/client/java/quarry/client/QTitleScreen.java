@@ -14,11 +14,13 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-/** Своё главное меню: тёмное небо с северным сиянием, большие часы, дата и круглые кнопки. */
+/** Своё главное меню: ночное небо на фоне, большие часы, дата и круглые кнопки с плавными анимациями. */
 public class QTitleScreen extends Screen {
     private static final String[] NAMES = {"Singleplayer", "Multiplayer", "Settings", "Language", "Quit"};
     private static final String[] ICONS = {"person", "people", "gear", "globe", "power"};
+    private static final int B = 40, GAP = 14;
     private final Smooth[] hov = new Smooth[5];
+    private final Smooth px = new Smooth(), py = new Smooth();
     private final long born = System.currentTimeMillis();
 
     public QTitleScreen() {
@@ -41,67 +43,86 @@ public class QTitleScreen extends Screen {
     }
 
     private int bx(int i) {
-        int total = NAMES.length * 34 + (NAMES.length - 1) * 14;
-        return width / 2 - total / 2 + i * 48;
+        int total = NAMES.length * B + (NAMES.length - 1) * GAP;
+        return width / 2 - total / 2 + i * (B + GAP);
     }
 
     private int by() {
-        return height / 2 + 14;
+        return height / 2 + 16;
+    }
+
+    private static float ease(float x) {
+        x = Math.max(0f, Math.min(1f, x));
+        return 1f - (1f - x) * (1f - x) * (1f - x);
     }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float delta) {
         Minecraft mc = Minecraft.getInstance();
         int acc = Config.accent(), acc2 = Config.accent2();
-        double t = (System.currentTimeMillis() - born) / 1000.0;
-        float in = (float) Math.min(1.0, t / 0.6);
-        Ui.GA = in;
+        float t = (System.currentTimeMillis() - born) / 1000f;
 
-        g.fillGradient(0, 0, width, height, 0xFF0A0D1C, 0xFF181031);
-        // северное сияние: три мягкие полосы, плавно плывущие вверх и вниз
-        for (int i = 0; i < 3; i++) {
-            int c = i == 1 ? acc2 : acc;
-            float cy = height * (0.28f + 0.16f * i) + (float) Math.sin(t * 0.35 + i * 2.1) * 22f;
-            int hh = 64 + i * 10;
-            int tint = c & 0x00FFFFFF;
-            g.fillGradient(0, (int) cy - hh, width, (int) cy, tint, tint | 0x30000000);
-            g.fillGradient(0, (int) cy, width, (int) cy + hh, tint | 0x30000000, tint);
-        }
-        // звёзды
-        for (int i = 0; i < 70; i++) {
-            double sx = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1.0, sy = Math.abs(Math.sin(i * 78.233) * 12543.123) % 1.0;
-            int a = (int) (60 + 90 * (0.5 + 0.5 * Math.sin(t * (0.6 + (i % 5) * 0.3) + i)));
-            Ui.fill(g, (int) (sx * width), (int) (sy * height * 0.8), (int) (sx * width) + 1, (int) (sy * height * 0.8) + 1, (a << 24) | 0xFFFFFF);
-        }
+        // фон: картинка медленно «дышит» и чуть двигается за мышкой
+        float zoom = 1.05f + 0.02f * (float) Math.sin(t * 0.25);
+        float ox = px.to((mx - width / 2f) * -0.012f, 4f), oy = py.to((my - height / 2f) * -0.012f, 4f);
+        g.pose().pushPose();
+        g.pose().translate(width / 2f + ox, height / 2f + oy, 0f);
+        g.pose().scale(zoom, zoom, 1f);
+        g.pose().translate(-width / 2f, -height / 2f, 0f);
+        Wallpaper.draw(g, width, height);
+        g.pose().popPose();
+        // затемнение по краям и сверху, чтобы текст читался
+        g.fillGradient(0, 0, width, height / 3, 0x90000000, 0x00000000);
+        g.fillGradient(0, height * 2 / 3, width, height, 0x00000000, 0xA0000000);
+        // плавный вход: чёрный экран быстро светлеет
+        int veil = (int) ((1f - ease(t / 0.7f)) * 255);
+        if (veil > 0) g.fill(0, 0, width, height, veil << 24);
 
         // часы и дата
-        if (Config.setting("mainmenu", "clock") == 1) {
+        float cin = ease((t - 0.15f) / 0.6f);
+        if (Config.setting("mainmenu", "clock") == 1 && cin > 0.01f) {
+            Ui.GA = cin;
             String clock = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
-            float sc = 4.2f;
+            float sc = 4.4f;
             int cw = Math.round(Ui.width(font, clock, true) * sc);
-            Ui.text(g, font, clock, width / 2 - cw / 2, height / 2 - 62, 0xFFFFFFFF, sc, true, false);
+            int cy = height / 2 - 64 + Math.round((1f - cin) * 14f);
+            Ui.text(g, font, clock, width / 2 - cw / 2, cy, 0xFFFFFFFF, sc, true, false);
             String date = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()));
             date = date.isEmpty() ? date : Character.toUpperCase(date.charAt(0)) + date.substring(1);
-            Ui.draw(g, font, date, width / 2 - Ui.w(font, date) / 2, height / 2 - 78, Ui.DIM, false);
+            Ui.draw(g, font, date, width / 2 - Ui.w(font, date) / 2, cy - 16, Ui.DIM, false);
+            Ui.GA = 1f;
         }
 
-        // круглые кнопки
+        // круглые кнопки: выезжают по очереди, при наведении плавно растут и светятся
         int hover = -1;
         for (int i = 0; i < NAMES.length; i++) {
-            int x = bx(i), y = by();
-            boolean over = mx >= x && mx < x + 34 && my >= y && my < y + 34;
+            float in = ease((t - 0.35f - i * 0.08f) / 0.45f);
+            if (in <= 0.01f) continue;
+            int x = bx(i), y = by() + Math.round((1f - in) * 18f);
+            boolean over = in > 0.9f && mx >= x && mx < x + B && my >= by() && my < by() + B;
             if (over) hover = i;
             float h = hov[i].to(over ? 1f : 0f, 14f);
-            int off = -Math.round(h * 2f);
-            Ui.rrect(g, x, y + off, 34, 34, 17, Ui.lerp(0x50FFFFFF, (acc & 0x00FFFFFF) | 0xA0000000, h));
-            Ui.glyph(g, ICONS[i], x + 9, y + 9 + off, 16, Ui.lerp(0xFFE8EAF2, 0xFFFFFFFF, h));
+            Ui.GA = in;
+            if (h > 0.02f) Ui.rrectLow(g, x - 4, y - 4, B + 8, B + 8, (B + 8) / 2, (acc & 0x00FFFFFF) | ((int) (h * 70) << 24));
+            g.pose().pushPose();
+            float s = 1f + 0.1f * h;
+            g.pose().translate(x + B / 2f, y + B / 2f, 0f);
+            g.pose().scale(s, s, 1f);
+            g.pose().translate(-B / 2f, -B / 2f, 0f);
+            Ui.rrect(g, 0, 0, B, B, B / 2, Ui.lerp(0x58101420, (acc & 0x00FFFFFF) | 0xC8000000, h));
+            Ui.rrect(g, 0, 0, B, 1, 0, 0x00000000);
+            Ui.glyph(g, ICONS[i], (B - 20) / 2, (B - 20) / 2, 20, Ui.lerp(0xFFE8EAF2, 0xFFFFFFFF, h));
+            g.pose().popPose();
+            Ui.GA = 1f;
         }
         if (hover >= 0) {
             String n = NAMES[hover];
-            Ui.draw(g, font, n, width / 2 - Ui.w(font, n) / 2, by() + 44, 0xFFFFFFFF, false);
+            Ui.draw(g, font, n, width / 2 - Ui.w(font, n) / 2, by() + B + 14, 0xFFFFFFFF, false);
         }
 
         // ник и метка клиента внизу
+        float fin = ease((t - 0.7f) / 0.5f);
+        Ui.GA = fin;
         String user = mc.getUser().getName();
         Ui.draw(g, font, user, width / 2 - Ui.w(font, user) / 2, height - 22, Ui.DIM, false);
         String brand = "Quarry  v" + Config.VERSION;
@@ -117,7 +138,7 @@ public class QTitleScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         for (int i = 0; i < NAMES.length; i++) {
             int x = bx(i), y = by();
-            if (mx >= x && mx < x + 34 && my >= y && my < y + 34) {
+            if (mx >= x && mx < x + B && my >= y && my < y + B) {
                 switch (i) {
                     case 0 -> mc.setScreen(new SelectWorldScreen(this));
                     case 1 -> mc.setScreen(new JoinMultiplayerScreen(this));
