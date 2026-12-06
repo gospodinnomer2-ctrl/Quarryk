@@ -30,9 +30,17 @@ public class Wheel {
     private static boolean handle(Minecraft mc, double dy) {
         if (dy == 0 || mc.player == null) return false;
         int dir = dy > 0 ? 1 : -1;
-        if (mc.screen instanceof ChatScreen && Config.get("hands")) {
-            change("hands", "scale", 50, 150, 5 * dir, "Hands size");
-            return true;
+        if (mc.screen instanceof ChatScreen) {
+            double mx = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / (double) mc.getWindow().getScreenWidth();
+            double my = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / (double) mc.getWindow().getScreenHeight();
+            if (Hud.scaleAt(mx, my, dir)) return true;
+            if (Config.get("hands")) {
+                long win = mc.getWindow().getWindow();
+                boolean shift = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
+                        || GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
+                change("hands", shift ? "oscale" : "scale", 50, 150, 5 * dir, shift ? "Off hand size" : "Main hand size");
+                return true;
+            }
         }
         if (mc.screen == null && Config.get("wheelbind")) {
             long win = mc.getWindow().getWindow();

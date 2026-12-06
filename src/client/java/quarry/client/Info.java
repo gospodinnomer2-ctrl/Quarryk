@@ -43,6 +43,15 @@ public class Info {
         }
     }
 
+    public static int ping(Minecraft mc) {
+        try {
+            var info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+            return info == null ? 0 : info.getLatency();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     public static String server(Minecraft mc) {
         ServerData sd = mc.getCurrentServer();
         if (sd == null) return "Singleplayer";

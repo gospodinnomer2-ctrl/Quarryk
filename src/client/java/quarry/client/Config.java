@@ -33,6 +33,10 @@ public class Config {
         {"Interface", "hud_arraylist", "ArrayList", "Список включённых функций справа, с анимацией"},
         {"Interface", "hud_notify", "Notifications", "Всплывающие уведомления при включении и выключении функций"},
         {"Interface", "quarryusers", "Quarry Users", "Значок ◆ у ников тех, кто тоже играет с Quarry (в TAB и над головой). Отправляет ваш ник на публичный сервис ntfy.sh"},
+        {"Interface", "hudscale", "HUD Scale", "Размер плашек худа. В открытом чате колесо мыши над элементом меняет размер только его"},
+        {"Interface", "combattimer", "Combat Timer", "Сколько секунд вы ещё «в бою» после удара или урона"},
+        {"Interface", "accuracy", "Accuracy", "Точность ударов: сколько взмахов попало в цель"},
+        {"Interface", "streak", "Kill Streak", "Сколько целей подряд вы добили, пока не умерли"},
         {"Interface", "dmgtracker", "Damage Tracker", "Сколько урона вы нанесли цели и сколько в секунду (DPS)"},
         {"Interface", "mainmenu", "Main Menu", "Своё главное меню: часы, дата и круглые кнопки"},
         {"Interface", "hud_media", "Media Player", "Что сейчас играет на компьютере: Spotify, Chrome, плеер (только Windows)"},
@@ -58,6 +62,8 @@ public class Config {
         {"Interface", "hud_reach", "Reach", "С какого расстояния был последний удар"},
         {"Interface", "hud_cooldowns", "Cooldowns", "Перезарядка жемчуга, яблок, щита"},
         {"Visuals", "christmas", "Christmas", "Новый год: снег в мире и в меню, гирлянда, шапка Санты на игроках"},
+        {"Visuals", "totempops", "Totem Pops", "Пишет, когда у игрока рядом лопнул тотем, и считает это"},
+        {"Visuals", "crosshairhp", "Target Health", "Здоровье цели под прицелом, текстом у прицела"},
         {"Visuals", "seeinblocks", "See In Blocks", "Убирает чёрное затемнение, когда вы внутри блока: видно всё вокруг"},
         {"Visuals", "crit", "Crit Indicator", "Показывает «CRIT» при критическом ударе и считает криты"},
         {"Visuals", "attackind", "Attack Indicator", "Кольцо или полоска у прицела показывает, когда удар заряжен"},
@@ -73,7 +79,7 @@ public class Config {
         {"Visuals", "customtime", "Custom Time", "Своё время суток (видите только вы)"},
         {"Visuals", "customweather", "Custom Weather", "Своя погода (видите только вы)"},
         {"Visuals", "crosshair", "Custom Crosshair", "Свой прицел: крест, точка, кольцо, квадрат или ромб"},
-        {"Visuals", "hands", "Custom Hands", "Положение и размер рук и предмета от первого лица"},
+        {"Visuals", "hands", "Custom Hands", "Основная и вторая рука настраиваются по отдельности. В чате: ЛКМ тащит основную руку, Shift+ЛКМ вторую, колесо меняет размер (Shift: второй руки)"},
         {"Visuals", "hitcolor", "Hit Color", "Подсвечивает самого моба или игрока цветом, когда вы по нему попадаете"},
         {"Visuals", "trail", "Trail", "Красивые светящиеся следы за персонажем: ленты и искры (видны только в режиме F5)"},
         {"Visuals", "zoom", "Zoom", "Приближение по зажатой клавише C"},
@@ -81,7 +87,9 @@ public class Config {
         {"Visuals", "edge_glow", "Edge Glow", "Подсветка сверху и снизу экрана"},
         {"Visuals", "hitbox", "Hitboxes", "Контуры существ, не видны сквозь стены"},
         {"Visuals", "target_esp", "Target ESP", "Эффект вокруг цели: призраки, ромбы, кольцо, шары или рамка"},
-        {"Visuals", "hit_fx", "Hit Effects", "Частицы при вашем ударе по цели"},
+        {"Visuals", "hit_fx", "Hit Effects", "Свои красивые частицы в месте попадания: искры, кольцо или угольки"},
+        {"Helper", "autoswap", "Auto Swap", "Клавиша меняет предмет в левой руке с предметом из выбранного слота (например, тотем и сфера); лопнувший тотем заменяется новым. Серверы могут считать это читом"},
+        {"Helper", "alts", "Alt Manager", "Список ников для смены аккаунта без перезапуска игры (кнопка Accounts в главном меню). Работает на серверах без лицензии"},
         {"Helper", "wheelbind", "Wheel Bind", "Колесо мыши при зажатой клавише (Alt, Ctrl или Shift) меняет выбранную функцию. В чате колесо меняет размер рук"},
         {"Helper", "alerts", "Safety Alerts", "Предупреждает: инструмент вот-вот сломается, нет тотема при низком здоровье, голод"},
         {"Helper", "friends", "Friends", "Друзья подсвечиваются в никах. Команды: /friend add|del|list"},
@@ -135,13 +143,21 @@ public class Config {
             new Setting("type", "Style", new String[]{"Ribbon", "Rainbow Ribbon", "Sparkles"}, 0, 0, 0),
             new Setting("density", "Sparkle Amount", null, 1, 8, 3),
             new Setting("length", "Ribbon Length", null, 8, 60, 26))),
+        Map.entry("hudscale", List.of(new Setting("global", "Size %", null, 60, 160, 100))),
+        Map.entry("autoswap", List.of(
+            new Setting("key", "Key", new String[]{"R", "G", "X", "C", "V", "Z", "B"}, 0, 0, 0),
+            new Setting("slot", "Hotbar Slot", null, 1, 9, 9),
+            new Setting("refill", "Replace Popped Totem", onOff(), 0, 0, 1),
+            new Setting("delay", "Delay ms", null, 0, 300, 50))),
+        Map.entry("hud_armor", List.of(new Setting("bars", "Durability Bars", onOff(), 0, 0, 1))),
         Map.entry("wheelbind", List.of(
             new Setting("key", "Hold", new String[]{"Alt", "Ctrl", "Shift"}, 0, 0, 0),
             new Setting("action", "Changes", new String[]{"Hands Size", "Zoom FOV", "Crosshair Size", "ESP Size"}, 0, 0, 0))),
         Map.entry("alerts", List.of(
             new Setting("tool", "Tool Breaking", onOff(), 0, 0, 1),
             new Setting("totem", "No Totem", onOff(), 0, 0, 1),
-            new Setting("food", "Low Food", onOff(), 0, 0, 1))),
+            new Setting("food", "Low Food", onOff(), 0, 0, 1),
+            new Setting("ping", "High Ping", onOff(), 0, 0, 1))),
         Map.entry("hud_media", List.of(new Setting("bar", "Progress Bar", onOff(), 0, 0, 1))),
         Map.entry("mainmenu", List.of(new Setting("clock", "Show Clock", onOff(), 0, 0, 1))),
         Map.entry("attackind", List.of(
@@ -170,10 +186,14 @@ public class Config {
             new Setting("gap", "Gap", null, 0, 12, 4),
             new Setting("thickness", "Thickness", null, 1, 6, 2))),
         Map.entry("hands", List.of(
-            new Setting("x", "Left / Right", null, -50, 50, 0),
-            new Setting("y", "Down / Up", null, -50, 50, 0),
-            new Setting("z", "Far / Close", null, -50, 50, 0),
-            new Setting("scale", "Size", null, 50, 150, 100))),
+            new Setting("x", "Main: Left / Right", null, -50, 50, 0),
+            new Setting("y", "Main: Down / Up", null, -50, 50, 0),
+            new Setting("z", "Main: Far / Close", null, -50, 50, 0),
+            new Setting("scale", "Main: Size", null, 50, 150, 100),
+            new Setting("ox", "Off: Left / Right", null, -50, 50, 0),
+            new Setting("oy", "Off: Down / Up", null, -50, 50, 0),
+            new Setting("oz", "Off: Far / Close", null, -50, 50, 0),
+            new Setting("oscale", "Off: Size", null, 50, 150, 100))),
         Map.entry("hitcolor", List.of(
             new Setting("color", "Color", new String[]{"Red", "Theme", "White", "Rainbow"}, 0, 0, 0),
             new Setting("strength", "Strength", null, 10, 100, 60),
@@ -222,7 +242,8 @@ public class Config {
             new Setting("speed", "Speed", null, 0, 20, 8),
             new Setting("dash", "Box Dash Length", null, 4, 30, 14))),
         Map.entry("hit_fx", List.of(
-            new Setting("type", "Particle", new String[]{"Crit", "Sparks", "Hearts", "Fire", "Enchant"}, 0, 0, 0),
+            new Setting("type", "Style", new String[]{"Sparks", "Ring Pop", "Embers"}, 0, 0, 0),
+            new Setting("color", "Color", new String[]{"Theme", "Rainbow", "White", "Red"}, 0, 0, 0),
             new Setting("count", "Amount", null, 1, 12, 6))),
         Map.entry("sprint", List.of(new Setting("water", "Sprint In Water", onOff(), 0, 0, 0))),
         Map.entry("norender", List.of(
@@ -250,11 +271,14 @@ public class Config {
             new Setting("vsync", "VSync", offKeep(), 0, 0, 0))));
 
     private static final Set<String> DEFAULT_ON = Set.of("hud_fps", "hud_coords", "hud_armor", "hud_effects", "hud_keys", "christmas", "hud_watermark", "hud_arraylist", "hud_notify", "nametags", "jumpcircles", "dmgnum",
-            "mainmenu", "killfx", "cosmetics", "waypoints", "friends", "pvpsafe", "configs", "alerts", "seeinblocks", "crit", "dmgtracker", "wheelbind");
+            "mainmenu", "killfx", "cosmetics", "waypoints", "friends", "pvpsafe", "configs", "alerts", "seeinblocks", "crit", "dmgtracker", "wheelbind",
+            "totempops", "crosshairhp", "combattimer", "hudscale", "alts");
     private static final Map<String, Boolean> ON = new HashMap<>();
     private static final Map<String, Integer> VAL = new HashMap<>();
     /** Свободные позиции элементов худа (левый верхний угол в координатах GUI); если записи нет, элемент стоит на своём месте. */
     public static final Map<String, double[]> HUD_POS = new HashMap<>();
+    /** Свой размер у отдельных элементов худа (множитель к общему размеру). */
+    public static final Map<String, Float> HUD_SCALE = new HashMap<>();
     private static int theme = 0;
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("quarry_client.json");
 
@@ -327,6 +351,10 @@ public class Config {
                 }
             }
             HUD_POS.clear();
+            HUD_SCALE.clear();
+            for (Map.Entry<String, JsonElement> en : o.entrySet()) {
+                if (en.getKey().startsWith("scale.")) HUD_SCALE.put(en.getKey().substring(6), (float) en.getValue().getAsDouble());
+            }
             for (Map.Entry<String, JsonElement> en : o.entrySet()) {
                 String k = en.getKey();
                 if (!k.startsWith("pos.") || !k.endsWith(".x")) continue;
@@ -347,6 +375,7 @@ public class Config {
                 for (Setting s : e.getValue()) o.addProperty("s_" + e.getKey() + "." + s.key(), setting(e.getKey(), s.key()));
             }
             o.addProperty("theme", theme);
+            for (Map.Entry<String, Float> e : HUD_SCALE.entrySet()) o.addProperty("scale." + e.getKey(), e.getValue());
             for (Map.Entry<String, double[]> e : HUD_POS.entrySet()) {
                 o.addProperty("pos." + e.getKey() + ".x", e.getValue()[0]);
                 o.addProperty("pos." + e.getKey() + ".y", e.getValue()[1]);

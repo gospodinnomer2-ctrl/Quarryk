@@ -69,10 +69,15 @@ public class Media {
         double[] f = Config.HUD_POS.get("media");
         int x = f != null ? (int) Math.round(f[0]) : sw / 2 - w / 2;
         int y = f != null ? (int) Math.round(f[1]) : 26 + Math.round(Hud.shift()) - Math.round((1f - p) * 10f);
-        x = Math.max(0, Math.min(sw - w, x));
-        y = Math.max(0, Math.min(sh - h, y));
+        float sc = Hud.scaleOf("media");
+        x = Math.max(0, Math.min(sw - Math.round(w * sc), x));
+        y = Math.max(0, Math.min(sh - Math.round(h * sc), y));
+        ctx.pose().pushPose();
+        ctx.pose().translate((float) x, (float) y, 0f);
+        ctx.pose().scale(sc, sc, 1f);
+        ctx.pose().translate((float) -x, (float) -y, 0f);
         Ui.GA = p;
-        Ui.rrect(ctx, x, y, w, h, 10, Ui.HUD_BG);
+        Hud.card(x, y, w, h, 10);
         Ui.rrect(ctx, x + 6, y + 6, 22, 22, 11, (acc & 0x00FFFFFF) | 0x40000000);
         if (playing) {
             Ui.rrect(ctx, x + 14, y + 12, 2, 10, 1, acc);
@@ -89,6 +94,7 @@ public class Media {
             Ui.rrect(ctx, x + 34, y + 28, Math.max(2, Math.round((w - 44) * fr)), 2, 1, Ui.lerp(acc, acc2, fr));
         }
         Ui.GA = 1f;
-        return new int[]{x, y, w, h};
+        ctx.pose().popPose();
+        return new int[]{x, y, Math.round(w * sc), Math.round(h * sc)};
     }
 }

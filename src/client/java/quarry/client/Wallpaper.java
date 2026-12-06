@@ -1,6 +1,10 @@
 package quarry.client;
 
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderType;
+import org.joml.Matrix4f;
 
 import java.util.Base64;
 
@@ -18,13 +22,22 @@ public final class Wallpaper {
         return 0xFF000000 | ((px[i] & 255) << 16) | ((px[i + 1] & 255) << 8) | (px[i + 2] & 255);
     }
 
-    /** Рисует картинку на прямоугольник w x h: каждый столбец мягко переливается сверху вниз. */
+    private static void v(VertexConsumer vc, Matrix4f m, float x, float y, int argb) {
+        vc.addVertex(m, x, y, 0f).setColor((argb >> 16) & 255, (argb >> 8) & 255, argb & 255, 255);
+    }
+
+    /** Рисует картинку на прямоугольник w x h: цвета плавно перетекают и по горизонтали, и по вертикали, без «кубиков». */
     public static void draw(GuiGraphics g, int w, int h) {
-        for (int c = 0; c < W; c++) {
-            int x1 = c * w / W, x2 = (c + 1) * w / W + 1;
-            for (int r = 0; r < H; r++) {
-                int y1 = r * h / H, y2 = (r + 1) * h / H + 1;
-                g.fillGradient(x1, y1, x2, y2, color(c, r), color(c, r + 1));
+        VertexConsumer vc = Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(RenderType.gui());
+        Matrix4f m = g.pose().last().pose();
+        for (int r = 0; r < H; r++) {
+            float y1 = r * h / (float) H, y2 = (r + 1) * h / (float) H;
+            for (int c = 0; c < W; c++) {
+                float x1 = c * w / (float) W, x2 = (c + 1) * w / (float) W;
+                v(vc, m, x1, y1, color(c, r));
+                v(vc, m, x1, y2, color(c, r + 1));
+                v(vc, m, x2, y2, color(c + 1, r + 1));
+                v(vc, m, x2, y1, color(c + 1, r));
             }
         }
     }

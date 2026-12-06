@@ -3,8 +3,6 @@ package quarry.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.MobEffects;
@@ -36,9 +34,6 @@ public class Combat {
     private static boolean prevAttack = false;
     private static int prevSelfHurt = 0;
     private static final Map<Integer, Integer> PREV = new HashMap<>();
-    private static final ParticleOptions[] FX = {
-            ParticleTypes.CRIT, ParticleTypes.ELECTRIC_SPARK, ParticleTypes.HEART,
-            ParticleTypes.FLAME, ParticleTypes.ENCHANTED_HIT};
 
     public static void tick(Minecraft mc) {
         LocalPlayer p = mc.player;
@@ -94,16 +89,6 @@ public class Combat {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(sounds[Config.setting("hitsound", "type")], pitch, vol));
         }
 
-        if (Config.get("hit_fx")) {
-            ParticleOptions type = FX[Config.setting("hit_fx", "type")];
-            int n = Config.setting("hit_fx", "count");
-            for (int i = 0; i < n; i++) {
-                double rx = (mc.level.getRandom().nextDouble() - 0.5) * e.getBbWidth();
-                double ry = mc.level.getRandom().nextDouble() * e.getBbHeight();
-                double rz = (mc.level.getRandom().nextDouble() - 0.5) * e.getBbWidth();
-                mc.levelRenderer.addParticle(type, true, e.getX() + rx, e.getY() + ry, e.getZ() + rz,
-                        (mc.level.getRandom().nextDouble() - 0.5) * 0.2, 0.1, (mc.level.getRandom().nextDouble() - 0.5) * 0.2);
-            }
-        }
+        if (Config.get("hit_fx")) Fx.hitBurst(e);
     }
 }

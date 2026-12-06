@@ -20,7 +20,7 @@ public class QTitleScreen extends Screen {
     private static final String[] ICONS = {"person", "people", "gear", "globe", "power"};
     private static final int B = 40, GAP = 14;
     private final Smooth[] hov = new Smooth[5];
-    private final Smooth px = new Smooth(), py = new Smooth();
+    private final Smooth px = new Smooth(), py = new Smooth(), accHov = new Smooth();
     private final long born = System.currentTimeMillis();
 
     public QTitleScreen() {
@@ -120,6 +120,16 @@ public class QTitleScreen extends Screen {
             Ui.draw(g, font, n, width / 2 - Ui.w(font, n) / 2, by() + B + 14, 0xFFFFFFFF, false);
         }
 
+        // кнопка Accounts (Alt Manager) в правом нижнем углу
+        if (Config.get("alts") && cin > 0.01f) {
+            Ui.GA = cin;
+            boolean ov = mx >= width - 100 && mx < width - 10 && my >= height - 32 && my < height - 12;
+            float ah = accHov.to(ov ? 1f : 0f, 14f);
+            Ui.rrect(g, width - 100, height - 32, 90, 20, 10, Ui.lerp(0x58101420, (acc & 0x00FFFFFF) | 0xB0000000, ah));
+            Ui.draw(g, font, "Accounts", width - 55 - Ui.w(font, "Accounts") / 2, height - 26, 0xFFFFFFFF, false);
+            Ui.GA = 1f;
+        }
+
         // ник и метка клиента внизу
         float fin = ease((t - 0.7f) / 0.5f);
         Ui.GA = fin;
@@ -136,6 +146,10 @@ public class QTitleScreen extends Screen {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         Minecraft mc = Minecraft.getInstance();
+        if (Config.get("alts") && mx >= width - 100 && mx < width - 10 && my >= height - 32 && my < height - 12) {
+            mc.setScreen(new AltScreen(this));
+            return true;
+        }
         for (int i = 0; i < NAMES.length; i++) {
             int x = bx(i), y = by();
             if (mx >= x && mx < x + B && my >= y && my < y + B) {

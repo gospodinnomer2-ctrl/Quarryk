@@ -44,6 +44,8 @@ public class HatLayer extends RenderLayer<PlayerRenderState, PlayerModel> {
             ps.pushPose();
             this.getParentModel().head.translateAndRotate(ps);
             VertexConsumer vc = buffers.getBuffer(RenderType.leash());
+            Matrix4f base = new Matrix4f(ps.last().pose());   // для масок
+            ps.translate(0f, -1.1f / 16f, 0f);                // шляпы выше слоя головы и шлема
             Matrix4f m = ps.last().pose();
             if (santa) {
                 box(m, vc, -4.7f, -9.3f, -4.7f, 4.7f, -7.9f, 4.7f, WHITE, light);      // белая оторочка
@@ -56,15 +58,15 @@ public class HatLayer extends RenderLayer<PlayerRenderState, PlayerModel> {
             } else if (hat > 0) {
                 hat(m, vc, hat, light);
             }
-            if (mask > 0) mask(m, vc, mask, light);
+            if (mask > 0) mask(base, vc, mask, light);
             ps.popPose();
         }
         if (cape) {
             ps.pushPose();
             this.getParentModel().body.translateAndRotate(ps);
-            ps.translate(0f, 0.3f / 16f, 2.1f / 16f);
+            ps.translate(0f, 0.3f / 16f, 3.3f / 16f);
             float sway = (float) Math.sin(System.currentTimeMillis() / 600.0) * 2.5f;
-            ps.mulPose(Axis.XP.rotationDegrees(6f + sway));
+            ps.mulPose(Axis.XP.rotationDegrees(8f + sway));
             VertexConsumer vc = buffers.getBuffer(RenderType.leash());
             Matrix4f m = ps.last().pose();
             int acc = Config.accent() & 0xFFFFFF, acc2 = Config.accent2() & 0xFFFFFF;
@@ -136,21 +138,21 @@ public class HatLayer extends RenderLayer<PlayerRenderState, PlayerModel> {
         int acc = Config.accent() & 0xFFFFFF, dark = 0x1B1B22;
         switch (kind) {
             case 1 -> {   // визор
-                box(m, vc, -4.4f, -5.6f, -4.7f, 4.4f, -3.4f, -4.1f, 0x101018, light);
-                box(m, vc, -4.4f, -4.8f, -4.8f, 4.4f, -4.2f, -4.6f, acc, light);
+                box(m, vc, -5.3f, -5.8f, -5.5f, 5.3f, -3.2f, -4.9f, 0x101018, light);
+                box(m, vc, -5.3f, -4.9f, -5.6f, 5.3f, -4.2f, -5.45f, acc, light);
             }
             case 2 -> {   // ниндзя: повязка и закрытое лицо
-                box(m, vc, -4.4f, -7.4f, -4.4f, 4.4f, -5.7f, 4.4f, dark, light);
-                box(m, vc, -1.0f, -7.0f, 4.4f, 1.0f, -6.0f, 7.0f, dark, light);
-                box(m, vc, -4.3f, -2.6f, -4.3f, 4.3f, 0.0f, 4.3f, dark, light);
+                box(m, vc, -5.3f, -7.6f, -5.3f, 5.3f, -5.7f, 5.3f, dark, light);
+                box(m, vc, -1.0f, -7.2f, 5.3f, 1.0f, -6.0f, 8.0f, dark, light);
+                box(m, vc, -5.2f, -2.8f, -5.2f, 5.2f, 0.4f, 5.2f, dark, light);
             }
             default -> {   // они
-                box(m, vc, -3.8f, -7.5f, -4.7f, 3.8f, -0.8f, -4.1f, RED, light);
-                box(m, vc, -3.0f, -5.2f, -4.8f, -1.2f, -4.3f, -4.7f, 0x15151A, light);
-                box(m, vc, 1.2f, -5.2f, -4.8f, 3.0f, -4.3f, -4.7f, 0x15151A, light);
-                box(m, vc, -3.0f, -2.6f, -4.9f, 3.0f, -1.6f, -4.8f, WHITE, light);
-                box(m, vc, -3.0f, -9.2f, -4.4f, -2.0f, -7.5f, -3.4f, RED, light);
-                box(m, vc, 2.0f, -9.2f, -4.4f, 3.0f, -7.5f, -3.4f, RED, light);
+                box(m, vc, -4.6f, -7.8f, -5.6f, 4.6f, -0.6f, -4.9f, RED, light);
+                box(m, vc, -3.4f, -5.4f, -5.7f, -1.4f, -4.4f, -5.6f, 0x15151A, light);
+                box(m, vc, 1.4f, -5.4f, -5.7f, 3.4f, -4.4f, -5.6f, 0x15151A, light);
+                box(m, vc, -3.4f, -2.8f, -5.8f, 3.4f, -1.6f, -5.7f, WHITE, light);
+                box(m, vc, -3.4f, -9.6f, -5.2f, -2.2f, -7.8f, -4.0f, RED, light);
+                box(m, vc, 2.2f, -9.6f, -5.2f, 3.4f, -7.8f, -4.0f, RED, light);
             }
         }
     }

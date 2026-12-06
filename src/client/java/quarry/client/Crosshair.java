@@ -7,6 +7,9 @@ import net.minecraft.world.phys.Vec3;
 
 /** Свой прицел. Рисуется в физических пикселях экрана, поэтому линии тонкие и чёткие при любом масштабе интерфейса. */
 public class Crosshair {
+    private static String lastHp = "";
+    private static int lastHpCol = 0xFFFFFFFF;
+    private static final Smooth HPV = new Smooth();
     private static final Smooth GAP = new Smooth(), RED = new Smooth(), ATK = new Smooth();
 
     public static void render(GuiGraphics ctx, Minecraft mc) {
@@ -41,6 +44,23 @@ public class Crosshair {
         if (outline) shape(ctx, cx, cy, style, len, gap, th, 0xB0000000, 1);
         shape(ctx, cx, cy, style, len, gap, th, col, 0);
         ctx.pose().popPose();
+    }
+
+    /** Здоровье цели под прицелом текстом у прицела. */
+    public static void targetHealth(GuiGraphics ctx, Minecraft mc) {
+        LivingEntity le = mc.crosshairPickEntity instanceof LivingEntity l && l.isAlive() ? l : null;
+        boolean on = Config.get("crosshairhp") && le != null && mc.screen == null && mc.options.getCameraType().isFirstPerson();
+        if (on) {
+            float hp = le.getHealth(), max = Math.max(1f, le.getMaxHealth()), fr = hp / max;
+            lastHp = (hp % 1f == 0f ? String.valueOf((int) hp) : String.format("%.1f", hp)) + " / " + (int) max;
+            lastHpCol = fr > 0.5f ? 0xFF7CE08A : fr > 0.25f ? 0xFFFFC857 : 0xFFFF6B6B;
+        }
+        float p = HPV.to(on ? 1f : 0f, 14f);
+        if (p <= 0.01f || lastHp.isEmpty()) return;
+        Ui.GA = p;
+        int w = Ui.width(mc.font, lastHp, true);
+        Ui.text(ctx, mc.font, lastHp, ctx.guiWidth() / 2 - w / 2, ctx.guiHeight() / 2 + 12 + Math.round((1f - p) * 4f), lastHpCol, 1f, true, true);
+        Ui.GA = 1f;
     }
 
     /** Индикатор заряда удара: дуга вокруг прицела или полоска под ним, исчезает, когда удар готов. */

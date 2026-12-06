@@ -59,6 +59,47 @@ public class Hud {
     // 0 — ничего, 1 — двигаем руки (ЛКМ), 2 — меняем размер рук (ПКМ)
     private static int handsMode = 0;
     private static float hx, hy, hs;
+    private static String handsPre = "";
+
+    /** Общий размер элемента: настройка HUD Scale и своя «ручка» элемента. */
+    public static float scaleOf(String id) {
+        if (!Config.get("hudscale")) return 1f;
+        Float e = Config.HUD_SCALE.get(id);
+        return Math.max(0.5f, Math.min(2.2f, Config.setting("hudscale", "global") / 100f * (e == null ? 1f : e)));
+    }
+
+    private static void begin(int x, int y, float sc) {
+        G.pose().pushPose();
+        G.pose().translate((float) x, (float) y, 0f);
+        G.pose().scale(sc, sc, 1f);
+        G.pose().translate((float) -x, (float) -y, 0f);
+    }
+
+    private static void end() {
+        G.pose().popPose();
+    }
+
+    /** Стеклянная плашка: мягкая тень и тонкая светлая рамка. */
+    static void card(int x, int y, int w, int h, int r) {
+        Ui.rrectLow(G, x - 1, y + 2, w + 2, h, r + 1, 0x30000000);
+        Ui.panel(G, x, y, w, h, r, BG, 0x2EFFFFFF);
+    }
+
+    /** Колесо мыши над элементом в чате меняет его размер. Возвращает true, если элемент был под курсором. */
+    public static boolean scaleAt(double mx, double my, int dir) {
+        for (int i = prevHits.size() - 1; i >= 0; i--) {
+            Box b = prevHits.get(i);
+            if (mx >= b.x() && mx < b.x() + b.w() && my >= b.y() && my < b.y() + b.h()) {
+                Float e = Config.HUD_SCALE.get(b.id());
+                float v = Math.max(0.5f, Math.min(2.2f, (e == null ? 1f : e) + dir * 0.08f));
+                Config.HUD_SCALE.put(b.id(), v);
+                Config.save();
+                notice("Size  " + Math.round(v * 100) + "%");
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static int clamp(int v, int lo, int hi) {
         return Math.max(lo, Math.min(Math.max(lo, hi), v));
@@ -125,29 +166,36 @@ public class Hud {
 
         // руки от первого лица: зажмите ЛКМ на свободном месте и тащите, ПКМ вверх-вниз меняет размер
         if (Config.get("hands") && over == null && dragId == null && handsMode == 0) {
+            boolean offH = GLFW.glfwGetKey(win, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
+                    || GLFW.glfwGetKey(win, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
             if (down && !wasDown) {
                 handsMode = 1;
-                hx = Config.setting("hands", "x");
-                hy = Config.setting("hands", "y");
+                handsPre = offH ? "o" : "";
+                hx = Config.setting("hands", handsPre + "x");
+                hy = Config.setting("hands", handsPre + "y");
             } else if (rdown && !wasRight) {
                 handsMode = 2;
-                hs = Config.setting("hands", "scale");
+                handsPre = offH ? "o" : "";
+                hs = Config.setting("hands", handsPre + "scale");
             }
         }
         if (handsMode == 1 && down) {
             hx += (float) (mx - lastMx) * 0.35f;
             hy -= (float) (my - lastMy) * 0.35f;
-            Config.setSettingQuiet("hands", "x", clamp(Math.round(hx), -50, 50));
-            Config.setSettingQuiet("hands", "y", clamp(Math.round(hy), -50, 50));
+            Config.setSettingQuiet("hands", handsPre + "x", clamp(Math.round(hx), -50, 50));
+            Config.setSettingQuiet("hands", handsPre + "y", clamp(Math.round(hy), -50, 50));
         } else if (handsMode == 2 && rdown) {
             hs -= (float) (my - lastMy) * 0.5f;
-            Config.setSettingQuiet("hands", "scale", clamp(Math.round(hs), 50, 150));
+            Config.setSettingQuiet("hands", handsPre + "scale", clamp(Math.round(hs), 50, 150));
         }
         if ((handsMode == 1 && !down) || (handsMode == 2 && !rdown)) {
             handsMode = 0;
             Config.save();
         }
-        if (rdown && !wasRight && over != null && Config.HUD_POS.remove(over.id()) != null) Config.save();
+        if (rdown && !wasRight && over != null) {
+            boolean r1 = Config.HUD_POS.remove(over.id()) != null, r2 = Config.HUD_SCALE.remove(over.id()) != null;
+            if (r1 || r2) Config.save();
+        }
         lastMx = mx;
         lastMy = my;
         wasDown = down;
@@ -170,8 +218,12 @@ public class Hud {
         int w = Ui.w(TR, hint) + 22;
         Ui.rrect(G, SW / 2 - w / 2, 28 + Math.round(shift), w, 19, 9, BG);
         Ui.draw(G, TR, hint, SW / 2 - w / 2 + 11, 34 + Math.round(shift), 0xFFFFFFFF, false);
+        String sh2 = "Wheel over an element = its size";
+        int sw2 = Ui.w(TR, sh2) + 22;
+        card(SW / 2 - sw2 / 2, SH - 74, sw2, 19, 9);
+        Ui.draw(G, TR, sh2, SW / 2 - sw2 / 2 + 11, SH - 68, 0xFFFFFFFF, false);
         if (Config.get("hands")) {
-            String hh = "Hands: hold LMB on empty space and drag   ·   hold RMB and drag up / down = size";
+            String hh = "Hands: LMB drag = main hand, Shift + LMB = off hand   ·   RMB drag or wheel = size";
             int hw = Ui.w(TR, hh) + 22;
             Ui.rrect(G, SW / 2 - hw / 2, SH - 48, hw, 19, 9, BG);
             Ui.draw(G, TR, hh, SW / 2 - hw / 2 + 11, SH - 42, handsMode != 0 ? ACC : 0xFFFFFFFF, false);
@@ -219,7 +271,9 @@ public class Hud {
             if (p <= 0.01f) return;
             String[] t = LAST.get(id);
             if (t == null) return;
+            float sc = scaleOf(id);
             int w = Ui.w(TR, t[0]) + (t[1].isEmpty() ? 0 : Ui.w(TR, t[1]) + 7) + 20;
+            int ws = Math.round(w * sc), hs = Math.round(17 * sc);
             double[] f = Config.HUD_POS.get(id);
             int px, py;
             if (f != null) {
@@ -227,19 +281,22 @@ public class Hud {
                 py = (int) Math.round(f[1]);
             } else {
                 int slide = Math.round((1f - p) * 16f);
-                px = right ? SW - w - 6 + slide : 6 - slide;
+                px = right ? SW - ws - 6 + slide : 6 - slide;
                 py = Math.round(y);
             }
-            px = clamp(px, 0, SW - w);
-            py = clamp(py, 0, SH - 17);
-            hits.add(new Box(id, px, py, w, 17));
+            px = clamp(px, 0, SW - ws);
+            py = clamp(py, 0, SH - hs);
+            hits.add(new Box(id, px, py, ws, hs));
+            begin(px, py, sc);
             Ui.GA = p;
-            Ui.rrect(G, px, py, w, 17, 8, BG);
-            Ui.rrect(G, px + 5, py + 5, 2, 7, 1, ACC);
+            card(px, py, w, 17, 8);
+            Ui.rrect(G, px + 5, py + 5, 2, 4, 1, ACC);
+            Ui.rrect(G, px + 5, py + 8, 2, 4, 1, ACC2);
             Ui.draw(G, TR, t[0], px + 11, py + 5, ACC, false);
             if (!t[1].isEmpty()) Ui.draw(G, TR, t[1], px + 11 + Ui.w(TR, t[0]) + 7, py + 5, 0xFFFFFFFF, false);
             Ui.GA = 1f;
-            if (f == null) y += 20f * p;
+            end();
+            if (f == null) y += 20f * p * sc;
         }
 
         void watermark(Minecraft mc) {
@@ -257,7 +314,7 @@ public class Hud {
             py = clamp(py, 0, SH - 19);
             hits.add(new Box("wm", px, py, w, 19));
             Ui.GA = p;
-            Ui.rrect(G, px, py, w, 19, 9, BG);
+            card(px, py, w, 19, 9);
             for (int i = 0; i < name.length(); i++) {
                 float u = i / (float) Math.max(1, name.length() - 1);
                 Ui.draw(G, TR, name.substring(i, i + 1), px + 11 + Ui.w(TR, name.substring(0, i)), py + 6, Ui.lerp(ACC, ACC2, u), false);
@@ -322,6 +379,7 @@ public class Hud {
         Waypoints.render(ctx, mc, tr);
         Crosshair.render(ctx, mc);
         Crosshair.attack(ctx, mc);
+        Crosshair.targetHealth(ctx, mc);
 
         // центральный остров: название клиента, ник и FPS. Не двигается и сам опускается под босс-бар
         int bars = 0;
@@ -340,7 +398,7 @@ public class Hud {
             int w = 20 + (showName ? bw + uw + 21 : 0) + (showFps ? fw + (showName ? 11 : 0) : 0);
             int ox = sw / 2 - w / 2, oy = Math.round(islandY) - Math.round((1f - pf) * 10f);
             Ui.GA = pf;
-            Ui.rrect(ctx, ox, oy, w, 19, 9, BG);
+            card(ox, oy, w, 19, 9);
             int cx = ox + 10;
             if (showName) {
                 for (int i = 0; i < brand.length(); i++) {
@@ -417,6 +475,9 @@ public class Hud {
         left.pill("dmg", dt, "Damage", String.format("%.1f", Nametags.dmgTotal));
         left.pill("dps", dt, "DPS", String.format("%.1f", Nametags.dps()));
         left.pill("crits", Config.get("crit") && Combat.hits > 0, "Crits", Combat.crits + " / " + Combat.hits);
+        left.pill("combat", Config.get("combattimer") && Pvp.combatLeft() > 0, "Combat", String.format("%.0fs", Pvp.combatLeft()));
+        left.pill("acc", Config.get("accuracy") && Pvp.swings > 0, "Accuracy", Math.min(100, Combat.hits * 100 / Math.max(1, Pvp.swings)) + "%");
+        left.pill("streak", Config.get("streak"), "Streak", String.valueOf(Fx.streak));
 
         // справа сверху
         Stack right = new Stack(6f, true);
@@ -485,13 +546,15 @@ public class Hud {
                     ty = Math.round(fy.to(sp[1] - 19f, 24f));
                 }
             }
-            tx = clamp(tx, 0, sw - w);
-            ty = clamp(ty, 0, sh - 52);
-            hits.add(new Box("tgt", tx, ty, w, 52));
+            float tsc = scaleOf("tgt");
+            tx = clamp(tx, 0, sw - Math.round(w * tsc));
+            ty = clamp(ty, 0, sh - Math.round(52 * tsc));
+            hits.add(new Box("tgt", tx, ty, Math.round(w * tsc), Math.round(52 * tsc)));
+            begin(tx, ty, tsc);
             float frac = sm("hp").to(Math.min(1f, tgtHp / tgtMax), 9f);
             int hc = frac > 0.5f ? 0xFF7CE08A : frac > 0.25f ? 0xFFFFC857 : 0xFFFF6B6B;
             Ui.GA = pt;
-            Ui.rrect(ctx, tx, ty, w, 38, 10, BG);
+            card(tx, ty, w, 38, 10);
             Ui.rrect(ctx, tx + 6, ty + 8, 2, 8, 1, acc);
             Ui.draw(ctx, tr, tgtName, tx + 13, ty + 8, 0xFFFFFFFF, false);
             Ui.draw(ctx, tr, ds, tx + w - 10 - Ui.w(tr, ds), ty + 8, acc, false);
@@ -499,6 +562,7 @@ public class Hud {
             Ui.rrect(ctx, tx + 10, ty + 22, Math.max(4, Math.round((w - 20) * frac)), 8, 4, hc);
             Ui.draw(ctx, tr, hs, tx + 13, ty + 40, 0xFF9AA8B8, false);
             Ui.GA = 1f;
+            end();
         }
 
         potions(ctx, mc, sh);
@@ -508,8 +572,10 @@ public class Hud {
         double[] af = Config.HUD_POS.get("armor");
         int agx = af != null ? (int) Math.round(af[0]) : sw - 72;
         int agy = af != null ? (int) Math.round(af[1]) : sh - 114;
-        agx = clamp(agx, 0, sw - 66);
-        agy = clamp(agy, 0, sh - 20);
+        float asc = scaleOf("armor");
+        agx = clamp(agx, 0, sw - Math.round(66 * asc));
+        agy = clamp(agy, 0, sh - Math.round(20 * asc));
+        begin(agx, agy, asc);
         int slots = 0;
         for (EquipmentSlot slot : ARMOR) {
             ItemStack st = mc.player.getItemBySlot(slot);
@@ -518,13 +584,18 @@ public class Hud {
             minPct = Math.min(minPct, pct);
             if (!Config.get("hud_armor")) continue;
             int sy = agy + 22 * slots;
-            Ui.rrect(ctx, agx, sy, 66, 20, 8, BG);
+            card(agx, sy, 66, 20, 8);
             ctx.renderItem(st, agx + 3, sy + 2);
             int col = pct > 50 ? 0xFF7CE08A : pct > 20 ? 0xFFFFC857 : 0xFFFF6B6B;
-            Ui.draw(ctx, tr, pct + "%", agx + 25, sy + 6, col, false);
+            Ui.draw(ctx, tr, pct + "%", agx + 25, sy + 3, col, false);
+            if (Config.setting("hud_armor", "bars") == 1) {
+                Ui.rrect(ctx, agx + 25, sy + 13, 34, 3, 1, 0x40FFFFFF);
+                Ui.rrect(ctx, agx + 25, sy + 13, Math.max(2, 34 * pct / 100), 3, 1, col);
+            }
             slots++;
         }
-        if (slots > 0) hits.add(new Box("armor", agx, agy, 66, 22 * slots - 2));
+        end();
+        if (slots > 0) hits.add(new Box("armor", agx, agy, Math.round(66 * asc), Math.round((22 * slots - 2) * asc)));
         float pw = sm("warn").to(Config.get("hud_warn") && minPct < 10 ? 1f : 0f, 12f);
         if (pw > 0.01f) {
             String s = "Armor is breaking!";
@@ -574,11 +645,14 @@ public class Hud {
         double[] f = Config.HUD_POS.get("potions");
         int x = f != null ? (int) Math.round(f[0]) : 6 - Math.round((1f - p) * 16f);
         int y = f != null ? (int) Math.round(f[1]) : sh / 2 - 30;
-        x = clamp(x, 0, SW - w);
-        y = clamp(y, 0, SH - h);
-        hits.add(new Box("potions", x, y, w, h));
+        float psc = scaleOf("potions");
+        int pw = Math.round(w * psc), ph = Math.round(h * psc);
+        x = clamp(x, 0, SW - pw);
+        y = clamp(y, 0, SH - ph);
+        hits.add(new Box("potions", x, y, pw, ph));
+        begin(x, y, psc);
         Ui.GA = p;
-        Ui.rrect(G, x, y, w, h, 10, BG);
+        card(x, y, w, h, 10);
         Ui.rrect(G, x + 8, y + 7, 2, 8, 1, ACC);
         Ui.text(G, TR, "Potions", x + 15, y + 6, ACC, 1f, true, false);
         for (int i = 0; i < potRows.size(); i++) {
@@ -589,6 +663,7 @@ public class Hud {
             Ui.draw(G, TR, r[1], x + w - 9 - Ui.w(TR, r[1]), ry + 1, r[2].equals("1") ? 0xFFFF8A8A : Ui.DIM, false);
         }
         Ui.GA = 1f;
+        end();
     }
 
     private static void notice(GuiGraphics ctx, int sh) {
@@ -597,7 +672,7 @@ public class Hud {
         if (p <= 0.01f || noticeText.isEmpty()) return;
         int w = Ui.w(TR, noticeText) + 22;
         Ui.GA = p;
-        Ui.rrect(ctx, SW / 2 - w / 2, sh / 2 + 26, w, 19, 9, BG);
+        card(SW / 2 - w / 2, sh / 2 + 26, w, 19, 9);
         Ui.draw(ctx, TR, noticeText, SW / 2 - w / 2 + 11, sh / 2 + 32, 0xFFFFFFFF, false);
         Ui.GA = 1f;
     }
@@ -615,6 +690,8 @@ public class Hud {
                 a = "No totem!";
             } else if (Config.setting("alerts", "food") == 1 && mc.player.getFoodData().getFoodLevel() <= 6) {
                 a = "Low food";
+            } else if (Config.setting("alerts", "ping") == 1 && Info.ping(mc) > 250) {
+                a = "High ping  " + Info.ping(mc) + " ms";
             }
         }
         if (a != null) lastAlert = a;
@@ -639,9 +716,11 @@ public class Hud {
         double[] kf = Config.HUD_POS.get("keys");
         int bx = kf != null ? (int) Math.round(kf[0]) : 8 - Math.round((1f - p) * 24f);
         int by = kf != null ? (int) Math.round(kf[1]) : sh - 24 - kh;
-        bx = clamp(bx, 0, SW - 70);
-        by = clamp(by, 0, sh - kh);
-        hits.add(new Box("keys", bx, by, 70, kh));
+        float ksc = scaleOf("keys");
+        bx = clamp(bx, 0, SW - Math.round(70 * ksc));
+        by = clamp(by, 0, sh - Math.round(kh * ksc));
+        hits.add(new Box("keys", bx, by, Math.round(70 * ksc), Math.round(kh * ksc)));
+        begin(bx, by, ksc);
         Ui.GA = p;
         key("W", "W", bx + 24, by, 22, 22, mc.options.keyUp.isDown());
         key("A", "A", bx, by + 24, 22, 22, mc.options.keyLeft.isDown());
@@ -653,6 +732,7 @@ public class Hud {
             key("SPC", "", bx, by + 72, 70, 14, mc.options.keyJump.isDown());
         }
         Ui.GA = 1f;
+        end();
     }
 
     private static void key(String id, String s, int x, int y, int w, int h, boolean down) {
@@ -733,7 +813,7 @@ public class Hud {
             int px = SW / 2 - w / 2;
             int py = Math.round(y) - Math.round((1f - in) * 8f);
             Ui.GA = p;
-            Ui.rrect(G, px, py, w, 19, 9, BG);
+            card(px, py, w, 19, 9);
             Ui.rrect(G, px + 7, py + 7, 5, 5, 2, vcol);
             Ui.draw(G, TR, t.name(), px + 18, py + 6, 0xFFFFFFFF, false);
             Ui.draw(G, TR, val, px + 18 + Ui.w(TR, t.name()) + 8, py + 6, vcol, false);

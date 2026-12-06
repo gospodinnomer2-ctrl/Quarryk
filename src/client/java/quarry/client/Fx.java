@@ -42,6 +42,8 @@ public class Fx {
     private static final List<Flash> FLASHES = new ArrayList<>();
     private static final List<double[]> KILLS = new ArrayList<>();
     private static final List<double[]> SPARKS = new ArrayList<>();
+    private static final List<double[]> HITS = new ArrayList<>();
+    public static int streak = 0;
     private static LivingEntity tracked;
     private static double kx, ky, kz, kh = 1.8;
     public static int kills = 0;
@@ -133,12 +135,30 @@ public class Fx {
 
     private static void kill(Minecraft mc) {
         kills++;
+        streak++;
         if (!Config.get("killfx")) return;
         KILLS.add(new double[]{kx, ky + kh * 0.5, kz, System.currentTimeMillis(), Config.setting("killfx", "style")});
         if (KILLS.size() > 4) KILLS.remove(0);
         if (Config.setting("killfx", "sound") == 1) {
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.LIGHTNING_BOLT_THUNDER, 1.7f, 0.5f));
         }
+    }
+
+    /** Свои красивые частицы в месте попадания (без частиц Minecraft). */
+    public static void hitBurst(LivingEntity e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!Config.get("hit_fx") || mc.level == null) return;
+        double r1 = mc.level.getRandom().nextDouble() - 0.5, r2 = mc.level.getRandom().nextDouble(), r3 = mc.level.getRandom().nextDouble() - 0.5;
+        HITS.add(new double[]{e.getX() + r1 * e.getBbWidth() * 0.6, e.getY() + e.getBbHeight() * (0.45 + 0.25 * r2), e.getZ() + r3 * e.getBbWidth() * 0.6,
+                System.currentTimeMillis(), Config.setting("hit_fx", "type") % 3, Config.setting("hit_fx", "count"), r2});
+        if (HITS.size() > 10) HITS.remove(0);
+    }
+
+    private static int hitCol(int mode, double u, double time) {
+        if (mode == 1) return hsv((float) (u + time * 0.2), 0.6f, 1f);
+        if (mode == 2) return 0xFFFFFFFF;
+        if (mode == 3) return 0xFFFF4B4B;
+        return Ui.lerp(Config.accent(), Config.accent2(), (float) u);
     }
 
     /** Вспышка цвета на цели в момент вашего удара. */
@@ -211,7 +231,8 @@ public class Fx {
         BlockHitResult bhr = mc.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b : null;
         boolean outline = bhr != null && Config.get("blockoutline");
         boolean bursts = !KILLS.isEmpty() && Config.get("killfx");
-        if (!circles && !ribbon && !sparks && !outline && !bursts) return;
+        boolean hitsOn = !HITS.isEmpty() && Config.get("hit_fx");
+        if (!circles && !ribbon && !sparks && !outline && !bursts && !hitsOn) return;
 
         Vec3 cam = ctx.camera().getPosition();
         float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -304,6 +325,43 @@ public class Fx {
                         double ang = i * 2.399963, sp = 1.1 + (i % 5) * 0.35, vy = 1.5 + (i % 3) * 0.5;
                         disc(bx + Math.cos(ang) * sp * age * 0.9, by + vy * age - 2.2 * age * age, bz + Math.sin(ang) * sp * age * 0.9,
                                 0.05 * fade + 0.02, mix(bm, i / 22.0, time), fade * 0.9f);
+                    }
+                }
+            }
+        }
+        if (hitsOn) {
+            int hm = Config.setting("hit_fx", "color");
+            long nowH = System.currentTimeMillis();
+            Iterator<double[]> hi = HITS.iterator();
+            while (hi.hasNext()) {
+                double[] h = hi.next();
+                float age = (nowH - (long) h[3]) / 650f;
+                if (age >= 1f) {
+                    hi.remove();
+                    continue;
+                }
+                float fade = 1f - age;
+                int n = (int) h[5] * 2, style = (int) h[4];
+                double hx = h[0] - cam.x, hy = h[1] - cam.y, hz = h[2] - cam.z;
+                disc(hx, hy, hz, 0.16 * fade + 0.03, hitCol(hm, 0.5, time), fade * 0.7f);
+                if (style == 0) {            // искры разлетаются и падают
+                    for (int i = 0; i < n; i++) {
+                        double ang = i * 2.399963 + h[6] * 6.283, el = ((i * 0.618) % 1.0 - 0.3) * 1.6, sp = 0.9 + (i % 4) * 0.3;
+                        double dx = Math.cos(ang) * Math.cos(el) * sp * age, dy = Math.sin(el) * sp * age - 1.4 * age * age, dz = Math.sin(ang) * Math.cos(el) * sp * age;
+                        disc(hx + dx, hy + dy, hz + dz, 0.03 * fade + 0.01, hitCol(hm, i / (double) n, time), fade * 0.95f);
+                    }
+                } else if (style == 1) {     // кольцо из огоньков расходится к вам
+                    double rad = 0.12 + 0.9 * age;
+                    for (int i = 0; i < 18; i++) {
+                        double a = i * Math.PI * 2 / 18;
+                        disc(hx + (RX * Math.cos(a) + UX * Math.sin(a)) * rad, hy + UY * Math.sin(a) * rad, hz + (RZ * Math.cos(a) + UZ * Math.sin(a)) * rad,
+                                0.035 * fade + 0.01, hitCol(hm, i / 18.0, time), fade * 0.9f);
+                    }
+                } else {                     // угольки поднимаются вверх
+                    for (int i = 0; i < n; i++) {
+                        double a = h[6] * 6.283 + i * 1.7, r = 0.1 + 0.35 * ((i * 0.37) % 1.0), rise = age * (0.6 + 0.5 * ((i * 0.53) % 1.0));
+                        disc(hx + Math.cos(a) * r * age * 1.5, hy + rise, hz + Math.sin(a) * r * age * 1.5,
+                                0.035 * fade + 0.01, hitCol(hm, i / (double) n, time), fade * 0.9f);
                     }
                 }
             }
