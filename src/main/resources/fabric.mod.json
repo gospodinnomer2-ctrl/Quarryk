@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "quarry_client",
-  "version": "1.0.0",
+  "version": "${version}",
   "name": "Quarry Client",
   "description": "Quarry client: меню на правый Shift, HUD, NoRender, FullBright, оптимизация и новогодний вайб.",
   "authors": [
